@@ -513,7 +513,7 @@
     <value>Check the saved guidance data. Your settings were not overwritten.</value>
   </data>
   <data name="WizardSafetyDescription" xml:space="preserve">
-    <value>Save your settings to finish. You can test the chat connection later from Chat.</value>
+    <value>Select the connection button below to connect now. Save and finish alone does not connect; you can also connect later from Chat.</value>
   </data>
   <data name="WizardSaveFailed" xml:space="preserve">
     <value>Could not save setup</value>

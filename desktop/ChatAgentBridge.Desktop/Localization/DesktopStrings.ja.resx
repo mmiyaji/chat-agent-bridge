@@ -845,11 +845,11 @@
   <data name="SettingsDraftGeneral" xml:space="preserve"><value>自動接続</value></data>
   <data name="SettingsDraftClean" xml:space="preserve"><value>保存済み（変更なし）</value></data>
   <data name="SettingsDraftChanged" xml:space="preserve"><value>未保存: {0}</value></data>
-  <data name="SettingsDraftSaveHelp" xml:space="preserve"><value>エージェント設定・チャット設定・自動接続の変更をまとめて保存します。チャットへの反映には再接続が必要です。</value></data>
+  <data name="SettingsDraftSaveHelp" xml:space="preserve"><value>エージェント設定・チャット設定・自動接続の変更をまとめて保存します。接続先や認証情報の変更には再接続が必要です。</value></data>
   <data name="SettingsDraftDialogTitle" xml:space="preserve"><value>未保存の変更があります</value></data>
   <data name="SettingsDraftDialogMessage" xml:space="preserve"><value>{0}
 
-変更をまとめて保存します。保存後、チャット接続への反映には再接続が必要です。破棄すると保存済みの設定に戻ります。</value></data>
+変更をまとめて保存します。接続先や認証情報の変更には再接続が必要です。破棄すると保存済みの設定に戻ります。</value></data>
   <data name="SettingsDraftSave" xml:space="preserve"><value>保存する</value></data>
   <data name="SettingsDraftDiscard" xml:space="preserve"><value>破棄する</value></data>
   <data name="SettingsDraftCancel" xml:space="preserve"><value>キャンセル</value></data>
@@ -866,7 +866,7 @@
   <data name="SettingsSensitiveSharing" xml:space="preserve"><value>結果・操作承認・質問の共有</value></data>
   <data name="SettingsSensitiveAttachments" xml:space="preserve"><value>添付の承認方法・サイズ・個数の上限</value></data>
   <data name="SettingsSensitiveConnection" xml:space="preserve"><value>接続先・認証情報</value></data>
-  <data name="SettingsSensitiveApplyHelp" xml:space="preserve"><value>確認して保存すると、変更をまとめて適用します。チャット接続への反映には再接続が必要です。キャンセルした変更は未保存のまま残ります。</value></data>
+  <data name="SettingsSensitiveApplyHelp" xml:space="preserve"><value>確認して保存すると変更を適用します。接続先や認証情報の変更には再接続が必要です。実行や共有の設定は次の投稿から反映されます。キャンセルした変更は未保存のまま残ります。</value></data>
   <data name="SettingsSensitiveAccept" xml:space="preserve"><value>確認して保存</value></data>
   <data name="SettingsReviewProvider" xml:space="preserve"><value>エージェント</value></data>
   <data name="SettingsReviewCommand" xml:space="preserve"><value>実行ファイル</value></data>
@@ -1162,4 +1162,6 @@
   <data name="SettingsReviewAttachmentScope" xml:space="preserve"><value>送れるファイルの範囲</value></data>
   <data name="SettingsReconnectPendingWarning" xml:space="preserve"><value>保存するとチャットが切断されます。再接続すると、現在の依頼はこの画面から操作できなくなります。未送信の結果・添付は先に共有し、未実行の依頼は再接続後に再投稿してください。会話履歴は残ります。</value></data>
   <data name="InboxReconnectPendingRequests" xml:space="preserve"><value>チャット設定が変更されました。現在の依頼を確認してから手動で再接続してください。</value></data>
+  <data name="InboxShareResult" xml:space="preserve"><value>結果を共有</value></data>
+  <data name="InboxResendResult" xml:space="preserve"><value>結果を再送</value></data>
 </root>

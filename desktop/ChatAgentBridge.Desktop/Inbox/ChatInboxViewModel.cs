@@ -77,7 +77,7 @@ public sealed partial class InboxItem(ChatRequest request, IChatTransport transp
     [ObservableProperty] public partial string SessionLabel { get; set; } = DesktopText.Get("InboxSessionPreflight");
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowShareResultAction))]
     public partial string ResultText { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ResultBodyDelivery))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ResultBodyDelivery), nameof(ShareResultLabel))]
     public partial bool IsResultBodySent { get; set; }
     [ObservableProperty] public partial string FullOutput { get; set; } = DesktopText.Get("InboxOutputIntro");
     [ObservableProperty] public partial string Usage { get; set; } = DesktopText.Get("UsageAfterExecution");
@@ -88,6 +88,7 @@ public sealed partial class InboxItem(ChatRequest request, IChatTransport transp
     public partial bool AllowsResultSharing { get; set; } = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowAttachmentsAction))]
     public partial IReadOnlyList<FileAttachmentCandidate> AttachmentCandidates { get; set; } = [];
+    public string ShareResultLabel => DesktopText.Get(IsResultBodySent ? "InboxResendResult" : "InboxShareResult");
     public bool ShowShareResultAction => AllowsResultSharing && ResultText.Length > 0;
     public bool ShowAttachmentsAction => AllowsResultSharing && AttachmentCandidates.Count > 0;
     public string ResultBodyDelivery => DesktopText.Get(IsResultBodySent ? "InboxResultBodySent"
@@ -1500,6 +1501,14 @@ public sealed partial class ChatInboxViewModel : ObservableObject
                 return;
             }
             SetConnectReadiness(settings);
+            if (ProgressNotice == DesktopText.Get("InboxFirstRequestNeedsApproval") &&
+                ConnectionProvider is { } noticeProvider && !string.IsNullOrWhiteSpace(noticeProvider switch
+                {
+                    "mattermost" => settings.MattermostAllowedUserIds,
+                    "discord" => settings.DiscordAllowedUserIds,
+                    _ => settings.SlackAllowedUserIds
+                }))
+                ProgressNotice = "";
             var previous = Volatile.Read(ref _accessSettings);
             Volatile.Write(ref _accessSettings, settings);
             _approvalPreviewRevision++;

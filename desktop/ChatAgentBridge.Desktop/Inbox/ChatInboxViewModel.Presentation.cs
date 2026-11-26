@@ -31,6 +31,7 @@ public sealed partial class InboxItem
         OnPropertyChanged(nameof(IncomingFilesSummary));
         OnPropertyChanged(nameof(RequesterDisplayName));
         OnPropertyChanged(nameof(ResultBodyDelivery));
+        OnPropertyChanged(nameof(ShareResultLabel));
         OnPropertyChanged(nameof(ResultDestination));
     }
 

@@ -519,7 +519,7 @@
                                     AutomationProperties.AutomationId="SendChatAttachments" />
                             <Button Command="{x:Bind ViewModel.SendResultCommand}" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right"
                                     Visibility="{x:Bind inbox:ChatInboxPage.VisibleWhen(ViewModel.Selected.ShowShareResultAction), Mode=OneWay, FallbackValue=Collapsed}"
-                                    x:Uid="InboxShareBar" localization:LocalizedResourceKey.Key="InboxShareBar" AutomationProperties.AutomationId="SendChatResult" />
+                                    Content="{x:Bind ViewModel.Selected.ShareResultLabel, Mode=OneWay, FallbackValue=''}" AutomationProperties.AutomationId="SendChatResult" />
                         </StackPanel>
                     </Grid>
                 </Border>

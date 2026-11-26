@@ -1,5 +1,7 @@
 # Chat Agent Bridge
 
+During initial setup, use the connection button on the final screen to connect now; saving and finishing alone does not start a connection. After a result is shared, its button says “Resend result”.
+
 
 If a final execution progress update cannot be sent during a temporary connection outage, the app retries the same progress message when that connection recovers, provided the request is still allowed.
 

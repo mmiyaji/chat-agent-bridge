@@ -842,11 +842,11 @@ Diagnostic code: {1} (HRESULT 0x{2}). Exception messages, stack traces, paths, c
   <data name="SettingsDraftGeneral" xml:space="preserve"><value>Auto-connect</value></data>
   <data name="SettingsDraftClean" xml:space="preserve"><value>Saved (no changes)</value></data>
   <data name="SettingsDraftChanged" xml:space="preserve"><value>Unsaved: {0}</value></data>
-  <data name="SettingsDraftSaveHelp" xml:space="preserve"><value>Saves pending changes to agent settings, chat settings, and auto-connect together. Reconnect chat to apply them.</value></data>
+  <data name="SettingsDraftSaveHelp" xml:space="preserve"><value>Saves pending changes to agent settings, chat settings, and auto-connect together. Connection or credential changes require reconnecting.</value></data>
   <data name="SettingsDraftDialogTitle" xml:space="preserve"><value>You have unsaved changes</value></data>
   <data name="SettingsDraftDialogMessage" xml:space="preserve"><value>{0}
 
-Save all pending settings changes together. Reconnect chat to apply saved changes. Discard restores the saved settings.</value></data>
+Save all pending settings changes together. Connection or credential changes require reconnecting. Discard restores the saved settings.</value></data>
   <data name="SettingsDraftSave" xml:space="preserve"><value>Save changes</value></data>
   <data name="SettingsDraftDiscard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="SettingsDraftCancel" xml:space="preserve"><value>Cancel</value></data>
@@ -863,7 +863,7 @@ Save all pending settings changes together. Reconnect chat to apply saved change
   <data name="SettingsSensitiveSharing" xml:space="preserve"><value>Sharing results, approvals, and questions</value></data>
   <data name="SettingsSensitiveAttachments" xml:space="preserve"><value>Attachment approval, size limits, and file count</value></data>
   <data name="SettingsSensitiveConnection" xml:space="preserve"><value>Connection destination and credentials</value></data>
-  <data name="SettingsSensitiveApplyHelp" xml:space="preserve"><value>Review and save to commit the changes together. Reconnect chat to apply them. Cancel leaves these changes unsaved.</value></data>
+  <data name="SettingsSensitiveApplyHelp" xml:space="preserve"><value>Review and save to apply the changes. Connection or credential changes require reconnecting; execution and sharing settings apply to new posts. Cancel leaves these changes unsaved.</value></data>
   <data name="SettingsSensitiveAccept" xml:space="preserve"><value>Review and save</value></data>
   <data name="SettingsReviewProvider" xml:space="preserve"><value>Agent</value></data>
   <data name="SettingsReviewCommand" xml:space="preserve"><value>CLI executable</value></data>
@@ -1158,4 +1158,6 @@ After: {2}</value></data>
   <data name="SettingsReviewAttachmentScope" xml:space="preserve"><value>Files that can be sent</value></data>
   <data name="SettingsReconnectPendingWarning" xml:space="preserve"><value>Saving these settings disconnects chat. Reconnecting will remove the current requests from this screen. Share unsent results and attachments first; resend unexecuted requests after reconnecting. Conversation history remains.</value></data>
   <data name="InboxReconnectPendingRequests" xml:space="preserve"><value>Chat settings changed. Reconnect manually after reviewing the current requests.</value></data>
+  <data name="InboxShareResult" xml:space="preserve"><value>Share result</value></data>
+  <data name="InboxResendResult" xml:space="preserve"><value>Resend result</value></data>
 </root>
