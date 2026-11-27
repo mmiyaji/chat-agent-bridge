@@ -114,6 +114,63 @@ public sealed class PortableUpdateApplierTests
     }
 
     [Fact]
+    public async Task ReadOnlyUntouchedFileDoesNotPreventRollbackOfEarlierReplacements()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var fixture = new UpdateFixture();
+        fixture.WriteOldManagedFile("ChatAgentBridge.Desktop.exe", "old-app");
+        fixture.WriteOldManagedFile("ChatAgentBridge.Updater.exe", "old-updater");
+        fixture.WriteOldManagedManifest("ChatAgentBridge.Desktop.exe", "ChatAgentBridge.Updater.exe", "portable-files.json");
+        var plan = await fixture.CreatePlanAsync();
+        var blocked = Path.Combine(fixture.Install, "ChatAgentBridge.Updater.exe");
+        File.SetAttributes(blocked, File.GetAttributes(blocked) | FileAttributes.ReadOnly);
+        try
+        {
+            var starter = new StubStarter(restored: (exe, _) => Assert.Equal("old-app", File.ReadAllText(exe)));
+            var result = await new PortableUpdateApplier(starter).ApplyAsync(plan);
+            Assert.False(result.Success);
+            Assert.True(result.RolledBack);
+            Assert.Equal("old-app", await File.ReadAllTextAsync(Path.Combine(fixture.Install, "ChatAgentBridge.Desktop.exe")));
+            Assert.Equal("old-updater", await File.ReadAllTextAsync(blocked));
+            Assert.Equal(1, starter.RestoredStarts);
+            var diagnostic = await File.ReadAllTextAsync(Path.Combine(plan.WorkDirectory, "update-errors.jsonl"));
+            Assert.Contains("ChatAgentBridge.Updater.exe", diagnostic);
+            Assert.Contains("install", diagnostic);
+        }
+        finally { File.SetAttributes(blocked, FileAttributes.Normal); }
+    }
+
+    [Fact]
+    public async Task FailedRollbackContinuesRestoringOtherFilesAndDoesNotStartMixedVersion()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var fixture = new UpdateFixture();
+        fixture.WriteOldManagedFile("ChatAgentBridge.Desktop.exe", "old-app");
+        fixture.WriteOldManagedFile("ChatAgentBridge.Updater.exe", "old-updater");
+        fixture.WriteOldManagedManifest("ChatAgentBridge.Desktop.exe", "ChatAgentBridge.Updater.exe", "portable-files.json");
+        var plan = await fixture.CreatePlanAsync();
+        var blocked = Path.Combine(fixture.Install, "ChatAgentBridge.Updater.exe");
+        var starter = new StubStarter((_, _) =>
+        {
+            File.SetAttributes(blocked, File.GetAttributes(blocked) | FileAttributes.ReadOnly);
+            return false;
+        });
+        try
+        {
+            var result = await new PortableUpdateApplier(starter).ApplyAsync(plan);
+            Assert.False(result.Success);
+            Assert.False(result.RolledBack);
+            Assert.Equal("old-app", await File.ReadAllTextAsync(Path.Combine(fixture.Install, "ChatAgentBridge.Desktop.exe")));
+            Assert.False(File.Exists(Path.Combine(fixture.Install, "portable-release.json")));
+            Assert.Equal(0, starter.RestoredStarts);
+            var diagnostic = await File.ReadAllTextAsync(Path.Combine(plan.WorkDirectory, "update-errors.jsonl"));
+            Assert.Contains("rollback", diagnostic);
+            Assert.Contains("ChatAgentBridge.Updater.exe", diagnostic);
+        }
+        finally { File.SetAttributes(blocked, FileAttributes.Normal); }
+    }
+
+    [Fact]
     public async Task RejectsTamperedStagingBeforeMutatingOrRestartingInstallation()
     {
         using var fixture = new UpdateFixture();
@@ -330,7 +387,12 @@ public sealed class PortableUpdateApplierTests
         public void Dispose()
         {
             _parent.Dispose();
-            if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true);
+            if (Directory.Exists(Root))
+            {
+                foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                    File.SetAttributes(file, FileAttributes.Normal);
+                Directory.Delete(Root, recursive: true);
+            }
         }
     }
 }
