@@ -370,6 +370,8 @@
   <data name="SettingsLoadFailedDetails" xml:space="preserve">
     <value>Check the settings file and reload. {0}</value>
   </data>
+  <data name="SettingsLoadRecoveryHelp" xml:space="preserve"><value>Open the settings folder, check settings.json, then reload.</value></data>
+  <data name="ChatResultModeLoadFailed" xml:space="preserve"><value>{0} (ChatResultMode) is invalid in settings.json. Correct this field in the settings folder, then reload.</value></data>
   <data name="SettingsLoaded" xml:space="preserve">
     <value>Settings loaded</value>
   </data>

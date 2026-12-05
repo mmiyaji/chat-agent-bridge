@@ -599,6 +599,7 @@
   <data name="HistoryWorkspaceFilterLabel" xml:space="preserve"><value>作業フォルダー</value></data>
   <data name="HistoryWorkspaceAll" xml:space="preserve"><value>すべての作業フォルダー</value></data>
   <data name="HistorySortLabel" xml:space="preserve"><value>並び順</value></data>
+  <data name="HistoryShowSelectedSession" xml:space="preserve"><value>選択中の会話を一覧に表示</value></data>
   <data name="HistorySortRecent" xml:space="preserve"><value>最近更新した順</value></data>
   <data name="HistorySortName" xml:space="preserve"><value>会話名順</value></data>
   <data name="HistorySortUsage" xml:space="preserve"><value>実行回数が多い順</value></data>

@@ -332,6 +332,7 @@ public partial class MainPageViewModel : ObservableObject
             await LoadAgentEditorCoreAsync(_agentEditorSharedSettings, _agentEditorProvider);
             return;
         }
+        SettingsLocation = _settingsStore.DirectoryPath;
         _restoringSettingsDraft = true;
         IsLoading = true;
         IsSettingsLoaded = false;
@@ -405,7 +406,6 @@ public partial class MainPageViewModel : ObservableObject
             MattermostAllowedThreadIds = _settings.MattermostAllowedThreadIds;
             InvalidateMattermostUsernameLookup();
             InvalidateMattermostThreadLookup();
-            SettingsLocation = _settingsStore.DirectoryPath;
             UpdateSavedAgentSummary();
             RefreshSetupStepper();
             StatusTitle = ViewModelText.Get("SettingsLoaded");
@@ -423,8 +423,11 @@ public partial class MainPageViewModel : ObservableObject
             IsSettingsLoaded = false;
             _hasSavedSettings = false;
             StatusTitle = ViewModelText.Get("SettingsLoadFailed");
-            StatusMessage = ViewModelText.Get("SettingsLoadFailedDetails", ex.Message);
+            StatusMessage = SettingsStore.IsInvalidChatResultMode(ex)
+                ? ViewModelText.Get("ChatResultModeLoadFailed", MrtText.Get("ChatResultMode.Header"))
+                : ViewModelText.Get("SettingsLoadRecoveryHelp");
             StatusSeverity = "Error";
+            IsStatusOpen = true;
         }
         finally
         {

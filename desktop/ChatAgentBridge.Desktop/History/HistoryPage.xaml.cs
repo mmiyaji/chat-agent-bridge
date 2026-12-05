@@ -269,6 +269,11 @@ public sealed partial class HistoryPage : Page
         if (sender is ListView { SelectedItem: SessionHistoryRow row }) ViewModel.SelectedSession = row;
     }
 
+    private void ShowSelectedSession_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedSession is { } row) SessionList.ScrollIntoView(row, ScrollIntoViewAlignment.Leading);
+    }
+
     private void SavedSessionsList_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
         if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space && ViewModel.SelectedSession is not null)

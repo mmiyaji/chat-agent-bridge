@@ -139,9 +139,13 @@
                     <Grid Grid.Row="0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="{x:Bind local:MainPage.PageContentMaxWidth(IsChatSelected, IsHistorySelected), Mode=OneTime}" /></Grid.ColumnDefinitions>
                     <StackPanel>
+                        <ToggleButton x:Name="CompactChatUpdateNotice" Margin="0,0,0,8"
+                                      Content="{x:Bind ViewModel.UpdateNoticeTitle, Mode=OneWay}"
+                                      Visibility="{x:Bind local:MainPage.CompactUpdateNoticeVisibility(ViewModel.IsUpdateNoticeOpen, ViewModel.IsSettingsLoaded, IsChatSelected, MainContentGrid.ActualWidth), Mode=OneWay}"
+                                      AutomationProperties.AutomationId="CompactChatUpdateNotice" />
                         <InfoBar Margin="0,0,0,8" Severity="Informational" IsClosable="True"
                                  IsOpen="{x:Bind ViewModel.IsUpdateNoticeOpen, Mode=TwoWay}"
-                                 Visibility="{x:Bind local:MainPage.ToVisibility(ViewModel.IsUpdateNoticeOpen), Mode=OneWay}"
+                                 Visibility="{x:Bind local:MainPage.UpdateNoticeVisibility(ViewModel.IsUpdateNoticeOpen, ViewModel.IsSettingsLoaded, IsChatSelected, MainContentGrid.ActualWidth, CompactChatUpdateNotice.IsChecked), Mode=OneWay}"
                                  Title="{x:Bind ViewModel.UpdateNoticeTitle, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.UpdateNoticeSummary, Mode=OneWay}"
                                  CloseButtonClick="UpdateNotice_CloseButtonClick"
@@ -153,6 +157,7 @@
                             </InfoBar.ActionButton>
                         </InfoBar>
                         <InfoBar Margin="0,0,0,16" AutomationProperties.AutomationId="ExecutionStatus"
+                                 IsClosable="{x:Bind ViewModel.IsSettingsLoaded, Mode=OneWay}"
                                  IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}"
                                  Visibility="{x:Bind local:MainPage.ToVisibility(ViewModel.IsStatusOpen), Mode=OneWay}"
                                  Severity="{x:Bind local:MainPage.ToInfoBarSeverity(ViewModel.StatusSeverity), Mode=OneWay}"
@@ -170,10 +175,19 @@
                         <TextBlock Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.AutomationId="chatAgentBridgeDesktopMainPageTextBlock046" x:Uid="chatAgentBridgeDesktopMainPageTextBlock046" />
                         <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="chatAgentBridgeDesktopMainPageTextBlock047" x:Uid="chatAgentBridgeDesktopMainPageTextBlock047" />
                     </StackPanel>
-                    <Button Grid.Row="2" Margin="0,0,0,12"  Click="ReloadSettings_Click"
-                            IsEnabled="{x:Bind local:MainPage.CanReloadSettings(ViewModel.IsLoading, ViewModel.IsRunning), Mode=OneWay}"
-                            Visibility="{x:Bind local:MainPage.ToHiddenVisibility(ViewModel.IsSettingsLoaded), Mode=OneWay}"
-                            HorizontalAlignment="Left" AutomationProperties.AutomationId="ReloadSettings"  x:Uid="ReloadSettings" />
+                    <!-- Only recovery controls are outside the settings and inbox enablement gates. -->
+                    <StackPanel Grid.Row="2" Margin="0,0,0,12" Orientation="Horizontal" Spacing="8"
+                                Visibility="{x:Bind local:MainPage.RecoveryActionsVisibility(ViewModel.IsSettingsLoaded, ViewModel.IsLoading), Mode=OneWay}">
+                        <Button Click="OpenConnections_Click" x:Uid="InboxOpenConnectionSettings"
+                                Visibility="{x:Bind local:MainPage.ToVisibility(IsChatSelected), Mode=OneTime}"
+                                AutomationProperties.AutomationId="OpenChatSettingsRecovery" />
+                        <Button Click="OpenSettingsFolder_Click" x:Uid="OpenRecoverySettingsFolder"
+                                Visibility="{x:Bind local:MainPage.ToHiddenVisibility(IsChatSelected), Mode=OneTime}"
+                                AutomationProperties.AutomationId="OpenRecoverySettingsFolder" />
+                        <Button Click="ReloadSettings_Click"
+                                IsEnabled="{x:Bind local:MainPage.CanReloadSettings(ViewModel.IsLoading, ViewModel.IsRunning), Mode=OneWay}"
+                                AutomationProperties.AutomationId="ReloadSettings" x:Uid="ReloadSettings" />
+                    </StackPanel>
 
                     <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12" presentation:EmptyPanelMargin.IsEnabled="True" Visibility="{x:Bind local:MainPage.ActionButtonsVisibility(IsAgentSelected, ViewModel.IsSettingsLoaded), Mode=OneWay}">
                         <Grid ColumnSpacing="8" Visibility="{x:Bind local:MainPage.SettingsAutoSaveRetryVisibility(ViewModel.HasUnsavedSettings, ViewModel.IsSensitiveConfirmationPending, ViewModel.IsStatusOpen, ViewModel.StatusSeverity), Mode=OneWay}">

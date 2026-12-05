@@ -600,6 +600,7 @@ Diagnostic code: {1} (HRESULT 0x{2}). Exception messages, stack traces, paths, c
   <data name="HistoryWorkspaceFilterLabel" xml:space="preserve"><value>Workspace</value></data>
   <data name="HistoryWorkspaceAll" xml:space="preserve"><value>All workspaces</value></data>
   <data name="HistorySortLabel" xml:space="preserve"><value>Sort</value></data>
+  <data name="HistoryShowSelectedSession" xml:space="preserve"><value>Show selected conversation</value></data>
   <data name="HistorySortRecent" xml:space="preserve"><value>Recently updated</value></data>
   <data name="HistorySortName" xml:space="preserve"><value>Name</value></data>
   <data name="HistorySortUsage" xml:space="preserve"><value>Most runs</value></data>

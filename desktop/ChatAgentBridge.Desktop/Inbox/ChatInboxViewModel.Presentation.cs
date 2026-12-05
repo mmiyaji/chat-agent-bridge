@@ -223,5 +223,6 @@ public sealed partial class ChatInboxViewModel
     }
     partial void OnIsConnectionConfirmedChanged(bool value) => NotifyConnectionPresentation();
     partial void OnHasTransportErrorChanged(bool value) => NotifyConnectionPresentation();
+    partial void OnHasPermissionsLoadErrorChanged(bool value) => NotifyConnectionPresentation();
     partial void OnHasWorkspaceErrorChanged(bool value) => NotifyConnectionPresentation();
 }

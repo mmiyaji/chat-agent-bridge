@@ -1,4 +1,5 @@
 using ChatAgentBridge.Core;
+using ChatAgentBridge.Core.History;
 using ChatAgentBridge.Transports;
 using ChatAgentBridge_Desktop.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,6 +26,20 @@ public sealed partial class ChatInboxViewModel
     {
         Status = DesktopText.Get(messageKey);
         HasTransportError = true;
+    }
+
+    private void ReportPermissionsLoadError()
+    {
+        _pendingSettingsReconnect = null;
+        SetConnectReadiness(null);
+        Volatile.Write(ref _accessSettings, null);
+        RequestExecutionCancellation(CancellationReasons.SettingsUnavailable);
+        foreach (var item in Requests)
+        {
+            if (item.State == "承認待ち") item.State = "許可設定を確認できず実行不可";
+            item.ResultText = "";
+        }
+        HasPermissionsLoadError = true;
     }
 
     public bool RequiresConnectionChangeConfirmation(BridgeSettings draft) =>

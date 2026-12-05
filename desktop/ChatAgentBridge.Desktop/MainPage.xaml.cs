@@ -12,6 +12,7 @@ namespace ChatAgentBridge_Desktop;
 public sealed partial class MainPage : Page
 {
     private const double CompactPageInsetBreakpoint = 720;
+    private const double CompactChatNoticeBreakpoint = 600;
     private const double CompactPageInset = 16;
     private const double StandardPageInset = 24;
     internal InboxShutdownSummary GetShutdownSummary() => InboxPage.ViewModel.GetShutdownSummary();
@@ -421,8 +422,13 @@ public sealed partial class MainPage : Page
             : new Thickness(0);
     }
 
-    private void MainContentGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void MainContentGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
         UpdatePageInset(e.NewSize.Width);
+        // ActualWidth bindings do not refresh reliably as the window crosses a layout breakpoint.
+        if (IsCompactChatNotice(true, e.PreviousSize.Width) != IsCompactChatNotice(true, e.NewSize.Width))
+            Bindings?.Update();
+    }
 
     private void UpdatePageInset(double width)
     {
@@ -445,6 +451,12 @@ public sealed partial class MainPage : Page
     }
 
     public static Visibility ToHiddenVisibility(bool visible) => visible ? Visibility.Collapsed : Visibility.Visible;
+    private static bool IsCompactChatNotice(bool chatSelected, double width) => chatSelected && width <= CompactChatNoticeBreakpoint;
+    public static Visibility CompactUpdateNoticeVisibility(bool open, bool settingsLoaded, bool chatSelected, double width) =>
+        ToVisibility(open && settingsLoaded && IsCompactChatNotice(chatSelected, width));
+    public static Visibility UpdateNoticeVisibility(bool open, bool settingsLoaded, bool chatSelected, double width, bool? expanded) =>
+        ToVisibility(open && settingsLoaded && (!IsCompactChatNotice(chatSelected, width) || expanded == true));
+    public static Visibility RecoveryActionsVisibility(bool settingsLoaded, bool loading) => ToVisibility(!settingsLoaded && !loading);
     public static bool CanReloadSettings(bool isLoading, bool isRunning) => !isLoading && !isRunning;
     public static InfoBarSeverity ToInfoBarSeverity(string severity) => severity switch
     {
@@ -569,7 +581,7 @@ public sealed partial class MainPage : Page
         IsHistorySelected = tag == "history";
         IsAboutSelected = tag == "about";
         if (!IsAgentSelected) ViewModel.CancelModelCatalogLookup();
-        ViewModel.IsStatusOpen = false;
+        if (ViewModel.IsSettingsLoaded || ViewModel.IsLoading) ViewModel.IsStatusOpen = false;
         if (pageChanged) Bindings.Update();
         if (pageChanged && _hasLoaded) PlayPageEntrance();
         if (pageChanged && _hasLoaded)

@@ -1506,4 +1506,5 @@ Keep this app and your local PC running to stay connected.</value>
   <data name="FileAttachmentScopeConversation.Content" xml:space="preserve"><value>Files created in this conversation</value></data>
   <data name="FileAttachmentScopeWorkspace.Content" xml:space="preserve"><value>Whole workspace (always ask)</value></data>
   <data name="InboxApprovalPolicyUnavailable.Text" xml:space="preserve"><value>Approval settings are unavailable for this request.</value></data>
+  <data name="OpenRecoverySettingsFolder.Content" xml:space="preserve"><value>Open settings folder</value></data>
 </root>

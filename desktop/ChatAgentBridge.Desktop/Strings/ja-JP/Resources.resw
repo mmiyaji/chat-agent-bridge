@@ -1506,4 +1506,5 @@
   <data name="FileAttachmentScopeConversation.Content" xml:space="preserve"><value>この会話で作ったファイル</value></data>
   <data name="FileAttachmentScopeWorkspace.Content" xml:space="preserve"><value>ワークスペース全体（毎回確認）</value></data>
   <data name="InboxApprovalPolicyUnavailable.Text" xml:space="preserve"><value>この依頼の承認設定を確認できません。</value></data>
+  <data name="OpenRecoverySettingsFolder.Content" xml:space="preserve"><value>設定フォルダーを開く</value></data>
 </root>

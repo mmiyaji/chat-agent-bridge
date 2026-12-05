@@ -9,6 +9,7 @@ public sealed class SettingsStore
 {
     private const int CurrentSchemaVersion = 1;
     private const string ProtectedPrefix = "dpapi:";
+    private static readonly object InvalidChatResultModeKey = new();
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> WriteGates =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -28,6 +29,9 @@ public sealed class SettingsStore
 
     public string DirectoryPath { get; }
 
+    public static bool IsInvalidChatResultMode(Exception error)
+        => error is InvalidDataException && error.Data.Contains(InvalidChatResultModeKey);
+
     public async Task<BridgeSettings> LoadAsync(CancellationToken cancellationToken = default)
         => await _operations.RunAsync("read", LoadCoreAsync, cancellationToken).ConfigureAwait(false);
 
@@ -37,9 +41,8 @@ public sealed class SettingsStore
         {
             await using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var result = await ReadSettingsAsync(stream, cancellationToken).ConfigureAwait(false);
             _settingsPreviouslyPersisted = true;
-            return result;
+            return await ReadSettingsAsync(stream, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when ((ex is FileNotFoundException or DirectoryNotFoundException) &&
             !_settingsPreviouslyPersisted && IsDataVolumeAvailable())
@@ -111,7 +114,7 @@ public sealed class SettingsStore
                 ChatApprovalMode = approvalMode,
                 AutoApproveSwitchCommands = stored.AutoApproveSwitchCommands &&
                     approvalMode is "auto" or "first",
-                ChatResultMode = ExecutionPolicy.NormalizeChatResultMode(stored.ChatResultMode),
+                ChatResultMode = ReadChatResultMode(stored.ChatResultMode),
                 ChatFollowUpMode = ChatFollowUpPolicy.Normalize(stored.ChatFollowUpMode),
                 ChatProgressDetail = Core.ChatProgressDetail.Normalize(stored.ChatProgressDetail),
                 SlackAllowedChannelIds = ChatAccessPolicy.NormalizeScopes(stored.SlackAllowedChannelIds ?? ""),
@@ -134,10 +137,27 @@ public sealed class SettingsStore
                 throw new InvalidDataException("This CLI profile does not support a reasoning effort override in the bridge.");
             return settings;
         }
+        catch (JsonException ex) when (ex.Path == "$." + nameof(BridgeSettings.ChatResultMode))
+        {
+            throw InvalidChatResultMode();
+        }
         catch (JsonException ex) { throw new InvalidDataException("Settings file contains invalid JSON.", ex); }
         catch (CryptographicException ex) { throw new InvalidDataException("A protected token in settings could not be decrypted for this Windows user.", ex); }
         catch (FormatException ex) { throw new InvalidDataException("Settings contain a malformed protected token or invalid allowed-user list.", ex); }
         catch (ArgumentException ex) { throw new InvalidDataException("Settings contain an invalid provider or model value.", ex); }
+    }
+
+    private static string ReadChatResultMode(string? value)
+    {
+        try { return ExecutionPolicy.NormalizeChatResultMode(value); }
+        catch (ArgumentException) { throw InvalidChatResultMode(); }
+    }
+
+    private static InvalidDataException InvalidChatResultMode()
+    {
+        var error = new InvalidDataException("Settings contain an unsupported chat result mode (ChatResultMode).");
+        error.Data[InvalidChatResultModeKey] = true;
+        return error;
     }
 
     private bool IsDataVolumeAvailable()

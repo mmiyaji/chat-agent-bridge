@@ -5,7 +5,8 @@ param(
     [switch]$AccessLinkOnly,
     [switch]$NarrowAccessOnly,
     [switch]$RefreshOnly,
-    [switch]$CompactConversationsOnly
+    [switch]$CompactConversationsOnly,
+    [switch]$SortSelectionOnly
 )
 $ErrorActionPreference = 'Stop'
 $artifactRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'artifacts'))
@@ -166,6 +167,18 @@ function Capture([string]$Name) {
 function Assert-Visible([string]$Id) {
     $element=Element $Id
     Assert-True ($null -ne $element -and -not $element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Height -gt 0) "Control is not visible: $Id"
+}
+function Wait-VisibleElement([string]$Id) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        $appProcess.Refresh()
+        if ($appProcess.MainWindowHandle -ne [IntPtr]::Zero) {
+            $element = Element $Id
+            if ($element -and -not $element.Current.IsOffscreen) { return $element }
+        }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Timed out waiting for $Id to become visible."
 }
 function Ensure-SessionAction([string]$Id) {
     $element=Element $Id
@@ -344,6 +357,7 @@ try {
         @{Key=$key;WorkspaceRoot=$workspace;AgentExecutable='codex';AgentArguments='exec --json -';SessionId=([guid]::NewGuid().ToString('N'))
           UpdatedAt=([DateTimeOffset]::UtcNow.AddMinutes(-$i).ToString('o'));Model='fixture-model';ReasoningEffort='low';DisplayName=$aliases[$i%$aliases.Count]}
     })
+    if ($SortSelectionOnly) { $bindings[0].DisplayName = 'Release preparation (selected fixture)' }
     $historyStatuses=@('completed','failed','cancelled','running')
     $records=[Collections.Generic.List[object]]::new()
     for($i=0;$i -lt $bindings.Count;$i++) {
@@ -391,12 +405,12 @@ try {
             }
         }
     }
-    if(-not $Baseline) { Write-Json 'chat-identities.json' @{version=1;entries=@($identityEntries.Values)} }
+    if(-not $Baseline -or $SortSelectionOnly) { Write-Json 'chat-identities.json' @{version=1;entries=@($identityEntries.Values)} }
     Write-Json 'sessions.json' @{SchemaVersion=1;Bindings=$bindings;Workspaces=@()}
     Write-Json 'history.json' @{SchemaVersion=1;Records=$records}
     $linkedUserId='U00000009'
     $auditRecords=@(@{Timestamp=[DateTimeOffset]::UtcNow.ToString('o');Kind='completed';ExecutionId=$records[0].Id;Source=$records[0].Source;ChannelId=$records[0].ChannelId;ThreadId=$records[0].ThreadId})
-    if(-not $Baseline -and -not $CompactConversationsOnly){
+    if(-not $Baseline -and -not $CompactConversationsOnly -and -not $SortSelectionOnly){
         foreach($fixture in @(
             @{Service='slack';UserId=$linkedUserId;Name='Expected access subject'},
             @{Service='mattermost';UserId=$linkedUserId;Name='Same ID on another service'},
@@ -426,6 +440,68 @@ try {
     $start.UseShellExecute=$false; $start.WorkingDirectory=[IO.Path]::GetTempPath(); $start.ArgumentList.Add('--data-dir'); $start.ArgumentList.Add($dataPath)
     $appProcess=[Diagnostics.Process]::Start($start)
     Write-Json 'launch.json' @{ProcessId=$appProcess.Id;DataPath=$dataPath}
+    if ($SortSelectionOnly) {
+        $historyNav = Wait-VisibleElement 'NavHistory'
+        $historyInvoke = $null
+        if ($historyNav.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$historyInvoke)) {
+            $historyInvoke.Invoke()
+        } else {
+            $historyNav.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        }
+        Wait-VisibleElement 'SavedSessionsList' | Out-Null
+        Resize 1000 700
+        Wait-Count 42 42
+        $selectedName = $bindings[0].DisplayName
+        Check 'Sort shows the new first rows and retains the selected conversation' {
+            $selectedRow = Select-FirstRow 'SavedSessionsList'
+            Assert-True ($selectedRow.Current.Name.Contains($selectedName)) 'The selected fixture is not the newest conversation.'
+            $identifiers = Element 'SessionIdentifiers'
+            $identifiers.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $selectedId = $bindings[0].SessionId
+            Assert-True ((Get-ElementText (Element 'SelectedSessionId')) -eq $selectedId) 'The initial selected detail differs from the selected row.'
+            (Wait-VisibleElement 'SavedSessionsAdvancedFilters').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Wait-VisibleElement 'SavedSessionsSort' | Out-Null
+            $nameSort = if ($Language -eq 'ja') { '会話名順' } else { 'Name' }
+            Choose 'SavedSessionsSort' $nameSort
+            (Element 'CloseSessionFilters').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Element-Gone 'SavedSessionsProviderFilter'
+            Assert-FirstRowOnScreenWithoutScroll 'Architecture decision notes' 'Name sort'
+            Assert-True ((Get-ElementText (Element 'SelectedSessionId')) -eq $selectedId) 'Sorting changed the selected conversation detail.'
+            Capture 'history-after-sort'
+        }
+        if (-not $Baseline) {
+            function Show-SelectedRow([string]$Name) {
+                Assert-Visible 'ShowSelectedSession'
+                (Element 'ShowSelectedSession').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Start-Sleep -Milliseconds 450
+                $list = Element 'SavedSessionsList'
+                $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+                Assert-True ($scroll.Current.VerticalScrollPercent -gt 1) 'The action did not scroll away from the first rows.'
+                $selection = $list.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                Assert-True ($selection.Count -eq 1 -and -not $selection[0].Current.IsOffscreen -and $selection[0].Current.Name.Contains($Name)) 'The original selected row is not visible in the list.'
+                $rowBounds = $selection[0].Current.BoundingRectangle
+                $listBounds = $list.Current.BoundingRectangle
+                Assert-True ($rowBounds.Top -ge ($listBounds.Top - 1) -and $rowBounds.Bottom -le ($listBounds.Bottom + 1)) 'The selected row is clipped by the conversation list.'
+            }
+            Check 'Show selected conversation scrolls its original row into view' {
+                Show-SelectedRow $selectedName
+                Assert-True ((Get-ElementText (Element 'SelectedSessionId')) -eq $bindings[0].SessionId) 'Showing the selected row changed the selected conversation detail.'
+                Capture 'history-selected-row-visible'
+            }
+            foreach ($width in @(1440, 700, 520)) {
+                Check "Selected conversation can be shown at $width DIP" {
+                    Resize $width 700
+                    (Element 'SavedSessionsList').GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1, 0)
+                    Assert-FirstRowOnScreenWithoutScroll 'Architecture decision notes' "$width DIP before showing selected row"
+                    Show-SelectedRow $selectedName
+                    Capture "history-selected-row-$width"
+                }
+            }
+        }
+        Write-Json 'result.json' @{passed=$true;language=$Language;baseline=[bool]$Baseline;sortSelectionOnly=$true;checks=$checks;processId=$appProcess.Id}
+        Write-Output "PASS History sort selection UI: $dataPath"
+        return
+    }
     UI @('wait-for','NavHistory','-t','15000') | Out-Null
     if(-not $Baseline -and -not $CompactConversationsOnly){
         if($NarrowAccessOnly){Resize 500 600}else{Resize 1280 800}

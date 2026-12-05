@@ -195,6 +195,8 @@ The request detail shows the prompt and execution information above the action b
 
 The inbox loads saved conversations before showing setup notices. You can browse saved conversations even when no chat service is configured.
 
+On narrow windows, the update announcement starts collapsed. If the saved settings cannot be loaded, use **Open chat settings** and **Open settings folder** to find `settings.json`. Correct the reported field yourself, then select **Reload settings**. Connecting, running requests, and sharing require a valid settings file.
+
 Saving settings refreshes the execution details shown on requests awaiting approval. Reconnecting after the working folder becomes available clears its warning.
 
 Actions are tied to the requester and the conversation (channel, thread and user). Posts from other users in the same thread are not treated as part of your conversation.
@@ -236,6 +238,8 @@ You can also inspect live output and stop a request on the PC.
 In **History → Run records**, runs are listed in a table with start time, conversation, user, result, model, duration and tokens. Click a column header to sort, or drag its right edge to resize it. Click a row to open its details beside the table: related actions in time order, usage details and IDs, with **Open conversation** to jump to the saved conversation. Switch to **All operations** to see every audit record, including rejected requests and actions without a run ID, or to **Access** to see only allowed-user changes and access decisions made from chat. Filter by chat, user, ID or service.
 
 Find saved conversations by name or working folder and change their model or agent. Conversation rows show the title, participants, service and latest result; workspace and CLI settings are available in the detail pane. Access records show the target user, with the saved name and ID together when a name is available. Review execution times, statuses, operation records and usage recorded by this app.
+
+Use **Show selected conversation** to bring the selected row into view after sorting.
 
 Chat request and history detail panes scroll in steps with the mouse wheel. Embedded text and output areas keep their own scrolling.
 
