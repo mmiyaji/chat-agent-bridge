@@ -53,17 +53,17 @@ The product is an unofficial alternative for environments where the AI provider'
 
 **短い説明**
 
-外出先から、いつものチャットで自分の Windows PC の AI エージェントに作業を頼めます。
+いま使っている Windows の AI エージェント CLI を、利用が許可されているチャットにつなぐ。
 
 **説明**
 
-Slack・Mattermost・Discord に作業を依頼すると、Chat Agent Bridge が Windows PC にインストール済みの Codex や Claude Code などを、指定した作業フォルダーで起動します。たとえば、移動中にスマートフォンからテストの実行を頼み、同じスレッドで進捗を確認したり、結果を受け取ったりできます。
+Chat Agent Bridge は、Slack・Mattermost・Discord からの依頼を、Windows PC にインストール済みの Codex や Claude Code などへ渡します。指定した作業フォルダーと CLI の認証はそのままに、依頼の受付から結果の返信までを追加できます。
 
 - PC 上のエージェントと、依頼を受け付けるユーザー・会話を指定できます。
 - 実行前に確認する条件や、結果を共有する方法を選べます。
 - PC からチャットサービスに接続するため、公開 URL やルーターのポート開放は不要です。
 
-AI エージェントの CLI は付属していません。利用する CLI のインストールとサインイン、対応するチャットサービスの Bot 設定が別途必要です。依頼を受け取るには、PC が起動してスリープしておらず、アプリがチャットに接続している必要があります。AI の利用枠や料金は、CLI で利用するサービスに従います。
+利用には、セットアップ済みの CLI、対応サービスの Bot 設定、稼働中の Windows PC が必要です。
 
 **このバージョンの最新情報**
 
@@ -75,17 +75,17 @@ AI エージェントの CLI は付属していません。利用する CLI の�
 
 **Short description**
 
-Send a task from your usual chat app to the AI agent on your Windows PC, even when you’re away from your desk.
+Connect the AI agent CLI you already use on Windows to an approved chat service.
 
 **Description**
 
-Post a task in Slack, Mattermost, or Discord. Chat Agent Bridge launches an agent CLI already installed on your Windows PC, such as Codex or Claude Code, in the folder you choose. For example, ask it to run your tests from your phone, then follow progress and get the results in the same thread.
+Chat Agent Bridge passes requests from Slack, Mattermost, or Discord to an existing Windows CLI such as Codex or Claude Code. Add chat-based requests and replies while keeping the CLI sign-in and the working folder you choose.
 
 - Choose the agent that runs requests, and which users and conversations can submit them.
 - Set when requests need approval and how results are shared.
 - Your PC connects out to the chat service. No public URL or router port forwarding is needed.
 
-Agent CLIs are not included. Install and sign in to the CLI you want to use, and configure a bot for a supported chat service. To accept requests, your PC must be on and awake and the app must be connected to chat. AI usage and billing follow the service you use with your CLI.
+Requires a configured agent CLI, a bot for a supported chat service, and a running Windows PC.
 
 **What's new in this version**
 
