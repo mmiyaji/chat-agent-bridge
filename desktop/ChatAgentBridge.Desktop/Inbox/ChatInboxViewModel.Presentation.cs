@@ -31,6 +31,7 @@ public sealed partial class InboxItem
         OnPropertyChanged(nameof(IncomingFilesSummary));
         OnPropertyChanged(nameof(RequesterDisplayName));
         OnPropertyChanged(nameof(ResultBodyDelivery));
+        OnPropertyChanged(nameof(ShareResultLabel));
         OnPropertyChanged(nameof(ResultDestination));
     }
 
@@ -222,5 +223,6 @@ public sealed partial class ChatInboxViewModel
     }
     partial void OnIsConnectionConfirmedChanged(bool value) => NotifyConnectionPresentation();
     partial void OnHasTransportErrorChanged(bool value) => NotifyConnectionPresentation();
+    partial void OnHasPermissionsLoadErrorChanged(bool value) => NotifyConnectionPresentation();
     partial void OnHasWorkspaceErrorChanged(bool value) => NotifyConnectionPresentation();
 }

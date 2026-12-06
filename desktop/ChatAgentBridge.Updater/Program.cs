@@ -63,8 +63,8 @@ static void ShowFailure(PortableUpdatePlan plan, bool rolledBack)
 {
     var japanese = plan.Language?.StartsWith("ja", StringComparison.OrdinalIgnoreCase) == true;
     var text = japanese
-        ? (rolledBack ? "更新後の起動を確認できなかったため、以前の版に戻しました。" : "更新を完了できませんでした。更新結果とバックアップを次の場所に保存しています。")
-        : (rolledBack ? "The update did not start successfully. The previous version has been restored." : "The update could not finish. The result and any backup are available here:");
+        ? (rolledBack ? "更新後の起動を確認できなかったため、以前の版に戻しました。" : "更新または復旧に失敗しました。ファイルが混在している可能性があるため、このフォルダーのアプリを起動しないでください。Dataと以下の更新結果・バックアップを削除せず、正規ZIPを別フォルダーに展開して復旧してください。")
+        : (rolledBack ? "The update did not start successfully. The previous version has been restored." : "The update or recovery failed. Files may be mixed; do not run the app from this folder. Preserve Data and the update result and backup below. Extract an official ZIP to a separate folder to recover:");
     Native.MessageBoxW(0, text + "\n\n" + plan.WorkDirectory, "Chat Agent Bridge", 0x10);
 }
 

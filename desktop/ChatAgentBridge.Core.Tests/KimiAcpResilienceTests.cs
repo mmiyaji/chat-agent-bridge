@@ -106,10 +106,12 @@ public sealed class KimiAcpResilienceTests : IDisposable
         while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "ChatAgentBridge.TestAgent"))) root = root.Parent;
         Assert.NotNull(root);
         var source = Path.Combine(root.FullName, "ChatAgentBridge.TestAgent", "bin", configuration, "net10.0");
-        Directory.CreateDirectory(_directory);
+        // Keep each fixture's runtime files separate: Windows may still hold the first DLL open.
+        var fixtureDirectory = Path.Combine(_directory, name);
+        Directory.CreateDirectory(fixtureDirectory);
         foreach (var suffix in new[] { ".dll", ".deps.json", ".runtimeconfig.json" })
-            File.Copy(Path.Combine(source, "ChatAgentBridge.TestAgent" + suffix), Path.Combine(_directory, "ChatAgentBridge.TestAgent" + suffix), true);
-        var executable = Path.Combine(_directory, name + ".exe");
+            File.Copy(Path.Combine(source, "ChatAgentBridge.TestAgent" + suffix), Path.Combine(fixtureDirectory, "ChatAgentBridge.TestAgent" + suffix), true);
+        var executable = Path.Combine(fixtureDirectory, name + ".exe");
         File.Copy(Path.Combine(source, "ChatAgentBridge.TestAgent.exe"), executable, true);
         return executable;
     }

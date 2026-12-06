@@ -49,6 +49,9 @@ public sealed class PortableUpdateApplier(IPortableApplicationStarter starter)
         FileStream? lease = await AcquireExclusiveAsync(plan.InstallDirectory, cancellationToken);
         var backedUp = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var mutated = false;
+        var changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string operation = "prepare";
+        string? currentFile = null;
         try
         {
             var oldFiles = await ReadManagedFilesAsync(plan.InstallDirectory, cancellationToken) ?? new(StringComparer.OrdinalIgnoreCase);
@@ -84,15 +87,26 @@ public sealed class PortableUpdateApplier(IPortableApplicationStarter starter)
                 if (!plan.Files.ContainsKey(relative))
                 {
                     var obsolete = PortableUpdatePaths.Resolve(plan.InstallDirectory, relative);
-                    if (File.Exists(obsolete)) File.Delete(obsolete);
+                    if (File.Exists(obsolete))
+                    {
+                        operation = "remove_obsolete";
+                        currentFile = relative;
+                        File.Delete(obsolete);
+                        changed.Add(relative);
+                    }
                 }
             RemoveEmptyParents(plan.InstallDirectory, oldFiles);
             foreach (var (relative, hash) in plan.Files)
             {
                 var source = PortableUpdatePaths.Resolve(plan.StagingDirectory, relative);
                 var target = PortableUpdatePaths.Resolve(plan.InstallDirectory, relative);
+                operation = "install";
+                currentFile = relative;
                 await InstallFileAsync(source, target, hash, plan.Nonce);
+                changed.Add(relative);
             }
+            operation = "startup";
+            currentFile = null;
             await WritePhaseAsync(plan, "installed", CancellationToken.None);
             lease.Dispose();
             lease = null;
@@ -105,6 +119,7 @@ public sealed class PortableUpdateApplier(IPortableApplicationStarter starter)
         }
         catch (Exception error)
         {
+            await WriteFailureDetailsAsync(plan, operation, currentFile, error);
             if (!mutated)
             {
                 lease?.Dispose();
@@ -117,15 +132,30 @@ public sealed class PortableUpdateApplier(IPortableApplicationStarter starter)
             try
             {
                 lease ??= await AcquireExclusiveAsync(plan.InstallDirectory, CancellationToken.None);
-                foreach (var relative in plan.Files.Keys)
+                // Restore only paths that actually changed. An untouched locked or read-only
+                // file must not prevent recovery by being deleted unnecessarily.
+                currentFile = null;
+                Exception? firstRecoveryError = null;
+                foreach (var relative in changed)
                 {
-                    var installed = PortableUpdatePaths.Resolve(plan.InstallDirectory, relative);
-                    if (File.Exists(installed)) File.Delete(installed);
+                    try
+                    {
+                        var installed = PortableUpdatePaths.Resolve(plan.InstallDirectory, relative);
+                        if (backedUp.TryGetValue(relative, out var hash))
+                            await InstallFileAsync(PortableUpdatePaths.Resolve(plan.BackupDirectory, relative),
+                                installed, hash, plan.Nonce);
+                        else if (File.Exists(installed))
+                            File.Delete(installed);
+                    }
+                    catch (Exception recoveryError) when (recoveryError is IOException or UnauthorizedAccessException or InvalidDataException)
+                    {
+                        firstRecoveryError ??= recoveryError;
+                        await WriteFailureDetailsAsync(plan, "rollback", relative, recoveryError, append: true);
+                    }
                 }
-                RemoveEmptyParents(plan.InstallDirectory, plan.Files.Keys);
-                foreach (var (relative, hash) in backedUp)
-                    await InstallFileAsync(PortableUpdatePaths.Resolve(plan.BackupDirectory, relative),
-                        PortableUpdatePaths.Resolve(plan.InstallDirectory, relative), hash, plan.Nonce);
+                if (firstRecoveryError is not null) throw firstRecoveryError;
+                currentFile = null;
+                RemoveEmptyParents(plan.InstallDirectory, changed);
                 await WritePhaseAsync(plan, "rolled_back", CancellationToken.None);
                 lease.Dispose();
                 lease = null;
@@ -136,6 +166,7 @@ public sealed class PortableUpdateApplier(IPortableApplicationStarter starter)
             }
             catch (Exception rollbackError)
             {
+                await WriteFailureDetailsAsync(plan, "rollback_summary", currentFile, rollbackError, append: true);
                 var failed = new PortableUpdateResult(false, false, plan.ReleaseVersion,
                     $"{error.GetType().Name}; recovery: {rollbackError.GetType().Name}");
                 await WriteResultAsync(plan, failed);
@@ -203,6 +234,20 @@ public sealed class PortableUpdateApplier(IPortableApplicationStarter starter)
             try { return PortableApplicationLease.Open(directory, exclusive: true); }
             catch (IOException) when (DateTimeOffset.UtcNow < until) { await Task.Delay(200, cancellationToken); }
         }
+    }
+
+    private static async Task WriteFailureDetailsAsync(PortableUpdatePlan plan, string operation, string? relativeFile, Exception error, bool append = false)
+    {
+        // Record only a validated package-relative path and error code; exception messages can contain private paths.
+        try
+        {
+            var entry = JsonSerializer.Serialize(new { operation, file = relativeFile, error = error.GetType().Name, hresult = $"0x{error.HResult:X8}" });
+            var path = Path.Combine(plan.WorkDirectory, "update-errors.jsonl");
+            if (append) await File.AppendAllTextAsync(path, entry + Environment.NewLine);
+            else await File.WriteAllTextAsync(path, entry + Environment.NewLine);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static async Task WritePhaseAsync(PortableUpdatePlan plan, string phase, CancellationToken cancellationToken)

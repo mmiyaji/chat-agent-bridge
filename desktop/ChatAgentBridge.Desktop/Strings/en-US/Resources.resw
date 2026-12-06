@@ -1200,7 +1200,7 @@ Keep this app and your local PC running to stay connected.</value>
   <data name="CliCheckError.Title" xml:space="preserve"><value>CLI check failed</value></data>
   <data name="CliCheckSuccess.Title" xml:space="preserve"><value>CLI check succeeded</value></data>
   <data name="ReleaseHighlightsHeading.Text" xml:space="preserve"><value>What's new</value></data>
-  <data name="ReleaseHighlightsSummary.Text" xml:space="preserve"><value>• Clearer chat request details and easier access to actions in narrow windows&#10;• Improved conversation restoration at launch and startup checks after portable updates</value></data>
+  <data name="ReleaseHighlightsSummary.Text" xml:space="preserve"><value>• Clearer chat setup and recovery, with a more accessible conversation list at narrow widths&#10;• Better recovery after an interrupted portable update</value></data>
   <data name="UpdateNoticeAction.Content" xml:space="preserve"><value>What's new</value></data>
   <data name="UpdateNoticeAction.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>View app changes</value></data>
   <data name="StartWithWindows.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Start this app when signing in to Windows</value></data>
@@ -1506,4 +1506,5 @@ Keep this app and your local PC running to stay connected.</value>
   <data name="FileAttachmentScopeConversation.Content" xml:space="preserve"><value>Files created in this conversation</value></data>
   <data name="FileAttachmentScopeWorkspace.Content" xml:space="preserve"><value>Whole workspace (always ask)</value></data>
   <data name="InboxApprovalPolicyUnavailable.Text" xml:space="preserve"><value>Approval settings are unavailable for this request.</value></data>
+  <data name="OpenRecoverySettingsFolder.Content" xml:space="preserve"><value>Open settings folder</value></data>
 </root>

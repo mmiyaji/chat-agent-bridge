@@ -45,6 +45,60 @@ The publisher does not permit using this app to publish nudity or gratuitous gra
 
 The product is an unofficial alternative for environments where the AI provider's official remote-control feature cannot be used. AI subscriptions and service charges are separate. The app does not require a Chat Agent Bridge account. Contact mail@ruhenheim.org if additional test access is required. Existing users' bot tokens and AI logins are not supplied.
 
+## 1.1.4用 Microsoft Store 掲載文案（未登録・未提出）
+
+この案は、以下の変更を含む Store パッケージを検証したうえで使用します。ポータブル版専用の更新・復旧変更は Store の「このバージョンの最新情報」には含めません。OpenClaw との比較は紹介サイトの FAQ に置き、Store 本文は本製品の用途と必要な設定に絞ります。
+
+### 日本語
+
+**短い説明**
+
+いま使っている Windows の AI エージェント CLI を、利用が許可されているチャットにつなぐ。
+
+**説明**
+
+Chat Agent Bridge は、Slack・Mattermost・Discord からの依頼を、Windows PC にインストール済みの Codex や Claude Code などへ渡します。指定した作業フォルダーと CLI の認証はそのままに、依頼の受付から結果の返信までを追加できます。
+
+- PC 上のエージェントと、依頼を受け付けるユーザー・会話を指定できます。
+- 実行前に確認する条件や、結果を共有する方法を選べます。
+- PC からチャットサービスに接続するため、公開 URL やルーターのポート開放は不要です。
+
+利用には、セットアップ済みの CLI、対応サービスの Bot 設定、稼働中の Windows PC が必要です。
+
+**このバージョンの最新情報**
+
+- チャット接続の設定画面から接続を開始できるようにし、変更後に再接続が必要な場合の案内を改善しました。
+- 一時的な接続断から復旧したときに、元のスレッドへの進捗投稿を再開する処理を改善しました。
+- ウィンドウが狭いときに会話一覧と会話の詳細を切り替えやすくしました。
+
+### English
+
+**Short description**
+
+Connect the AI agent CLI you already use on Windows to an approved chat service.
+
+**Description**
+
+Chat Agent Bridge passes requests from Slack, Mattermost, or Discord to an existing Windows CLI such as Codex or Claude Code. Add chat-based requests and replies while keeping the CLI sign-in and the working folder you choose.
+
+- Choose the agent that runs requests, and which users and conversations can submit them.
+- Set when requests need approval and how results are shared.
+- Your PC connects out to the chat service. No public URL or router port forwarding is needed.
+
+Requires a configured agent CLI, a bot for a supported chat service, and a running Windows PC.
+
+**What's new in this version**
+
+- Start a chat connection from its settings screen and get clearer guidance when changes require reconnecting.
+- Improved resuming progress messages in the original thread after a temporary disconnection.
+- Navigate more easily between the conversation list and its details in a narrow window.
+
+### 審査担当者向け説明の訂正（上の過去の登録文は履歴）
+
+現行の初期値では、許可ユーザーの対象会話からの依頼は PC 側で都度承認せずに実行され、結果本文は元のスレッドへ自動共有されます。ファイル添付の確認は別設定で、初期値は毎回確認です。依頼承認・本文共有・添付承認はそれぞれ変更できます。次回申請では旧文中の既定値に関する説明を次の文に差し替えます。
+
+> Requests are restricted by the configured users and conversations. By default, requests from allowed users in eligible conversations run without a local approval prompt, and result text is posted to the original thread. File uploads require approval by default. Request approval, result sharing, and file-upload approval can be configured separately.
+
 ## 1.1.0用Store掲載説明案（Partner Center未登録）
 
 ### 日本語

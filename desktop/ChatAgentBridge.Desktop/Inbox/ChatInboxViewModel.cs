@@ -77,7 +77,7 @@ public sealed partial class InboxItem(ChatRequest request, IChatTransport transp
     [ObservableProperty] public partial string SessionLabel { get; set; } = DesktopText.Get("InboxSessionPreflight");
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowShareResultAction))]
     public partial string ResultText { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ResultBodyDelivery))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ResultBodyDelivery), nameof(ShareResultLabel))]
     public partial bool IsResultBodySent { get; set; }
     [ObservableProperty] public partial string FullOutput { get; set; } = DesktopText.Get("InboxOutputIntro");
     [ObservableProperty] public partial string Usage { get; set; } = DesktopText.Get("UsageAfterExecution");
@@ -88,6 +88,7 @@ public sealed partial class InboxItem(ChatRequest request, IChatTransport transp
     public partial bool AllowsResultSharing { get; set; } = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowAttachmentsAction))]
     public partial IReadOnlyList<FileAttachmentCandidate> AttachmentCandidates { get; set; } = [];
+    public string ShareResultLabel => DesktopText.Get(IsResultBodySent ? "InboxResendResult" : "InboxShareResult");
     public bool ShowShareResultAction => AllowsResultSharing && ResultText.Length > 0;
     public bool ShowAttachmentsAction => AllowsResultSharing && AttachmentCandidates.Count > 0;
     public string ResultBodyDelivery => DesktopText.Get(IsResultBodySent ? "InboxResultBodySent"
@@ -225,13 +226,16 @@ public sealed partial class ChatInboxViewModel : ObservableObject
     public partial bool IsConnectionConfirmed { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasConnectionError))]
     private partial bool HasTransportError { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasConnectionError), nameof(ConnectionErrorMessage))]
+    private partial bool HasPermissionsLoadError { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasConnectionError), nameof(ConnectionErrorMessage),
         nameof(ConnectionErrorActionLabel), nameof(ConnectionSummaryStatus), nameof(ShowConnectionSummaryStatus))]
     public partial bool HasWorkspaceError { get; private set; }
-    public bool HasConnectionError => HasWorkspaceError || HasTransportError;
+    public bool HasConnectionError => HasWorkspaceError || HasTransportError || HasPermissionsLoadError;
     public bool ShowConnectionErrorNotice => !IsInitialConversationLoading && HasConnectionError;
     public bool ShowWorkspaceRepairOnly => !IsInitialConversationLoading && HasWorkspaceError && !IsConnected && Conversations.Count == 0;
-    public string ConnectionErrorMessage => HasWorkspaceError ? DesktopText.Get("InboxWorkspaceInvalid") : Status;
+    public string ConnectionErrorMessage => HasWorkspaceError ? DesktopText.Get("InboxWorkspaceInvalid") :
+        HasPermissionsLoadError ? DesktopText.Get("InboxPermissionsUnavailable") : Status;
     public string ConnectionErrorActionLabel => HasWorkspaceError ? DesktopText.Get("InboxChooseWorkingFolder") : MrtText.Get("InboxOpenConnectionSettings.Content");
     public bool ShowConnectionSummaryStatus => !HasWorkspaceError;
     public string ConnectionSummaryStatus => ShowConnectionSummaryStatus ? Status : "";
@@ -859,14 +863,14 @@ public sealed partial class ChatInboxViewModel : ObservableObject
                 // the latest saved execution defaults and access rules.
                 BridgeSettings accessSettings;
                 try { accessSettings = await _store.LoadAsync(token); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or
                     System.Security.Cryptography.CryptographicException or ArgumentException or FormatException)
                 {
                     Volatile.Write(ref _accessSettings, null);
                     App.DispatcherQueue.TryEnqueue(() =>
                     {
-                        if (!ReferenceEquals(_connection, connection) || cancellationToken.IsCancellationRequested) return;
-                        ReportConnectionError("InboxPermissionsUnavailable");
+                        if (ReferenceEquals(_connection, connection) && !cancellationToken.IsCancellationRequested &&
+                            Volatile.Read(ref _accessSettings) is null) ReportPermissionsLoadError();
                     });
                     return;
                 }
@@ -1492,6 +1496,8 @@ public sealed partial class ChatInboxViewModel : ObservableObject
         try
         {
             var settings = await _store.LoadAsync();
+            var recoveringPermissions = HasPermissionsLoadError;
+            HasPermissionsLoadError = false;
             if (!IsValidInboxWorkspacePath(settings.WorkspaceRoot) ||
                 HasWorkspaceError && !await Task.Run(() => Directory.Exists(settings.WorkspaceRoot)))
             {
@@ -1500,6 +1506,14 @@ public sealed partial class ChatInboxViewModel : ObservableObject
                 return;
             }
             SetConnectReadiness(settings);
+            if (ProgressNotice == DesktopText.Get("InboxFirstRequestNeedsApproval") &&
+                ConnectionProvider is { } noticeProvider && !string.IsNullOrWhiteSpace(noticeProvider switch
+                {
+                    "mattermost" => settings.MattermostAllowedUserIds,
+                    "discord" => settings.DiscordAllowedUserIds,
+                    _ => settings.SlackAllowedUserIds
+                }))
+                ProgressNotice = "";
             var previous = Volatile.Read(ref _accessSettings);
             Volatile.Write(ref _accessSettings, settings);
             _approvalPreviewRevision++;
@@ -1531,7 +1545,7 @@ public sealed partial class ChatInboxViewModel : ObservableObject
                 _disconnectDetail = AuditCodes.DisconnectedSettingsChanged;
                 await DisconnectCoreAsync();
                 ReportConnectionError("InboxConnectionSettingsChanged");
-                _pendingSettingsReconnect = provider;
+                _pendingSettingsReconnect = recoveringPermissions ? null : provider;
             }
             else if (IsConnected)
             {
@@ -1542,11 +1556,7 @@ public sealed partial class ChatInboxViewModel : ObservableObject
         }
         catch (Exception)
         {
-            SetConnectReadiness(null);
-            Volatile.Write(ref _accessSettings, null);
-            RequestExecutionCancellation(CancellationReasons.SettingsUnavailable);
-            foreach (var item in Requests) { if (item.State == "承認待ち") item.State = "許可設定を確認できず実行不可"; item.ResultText = ""; }
-            ReportConnectionError("InboxPermissionsUnavailable");
+            ReportPermissionsLoadError();
         }
         finally { _accessRefreshGate.Release(); }
         _ = TryReconnectAfterSettingsChangeAsync();

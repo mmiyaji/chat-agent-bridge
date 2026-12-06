@@ -1,5 +1,7 @@
 # Chat Agent Bridge
 
+During initial setup, use the connection button on the final screen to connect now; saving and finishing alone does not start a connection. After a result is shared, its button says “Resend result”.
+
 
 If a final execution progress update cannot be sent during a temporary connection outage, the app retries the same progress message when that connection recovers, provided the request is still allowed.
 
@@ -193,6 +195,8 @@ The request detail shows the prompt and execution information above the action b
 
 The inbox loads saved conversations before showing setup notices. You can browse saved conversations even when no chat service is configured.
 
+On narrow windows, the update announcement starts collapsed. If the saved settings cannot be loaded, use **Open chat settings** and **Open settings folder** to find `settings.json`. Correct the reported field yourself, then select **Reload settings**. Connecting, running requests, and sharing require a valid settings file.
+
 Saving settings refreshes the execution details shown on requests awaiting approval. Reconnecting after the working folder becomes available clears its warning.
 
 Actions are tied to the requester and the conversation (channel, thread and user). Posts from other users in the same thread are not treated as part of your conversation.
@@ -235,6 +239,8 @@ In **History → Run records**, runs are listed in a table with start time, conv
 
 Find saved conversations by name or working folder and change their model or agent. Conversation rows show the title, participants, service and latest result; workspace and CLI settings are available in the detail pane. Access records show the target user, with the saved name and ID together when a name is available. Review execution times, statuses, operation records and usage recorded by this app.
 
+Use **Show selected conversation** to bring the selected row into view after sorting.
+
 Chat request and history detail panes scroll in steps with the mouse wheel. Embedded text and output areas keep their own scrolling.
 
 ![Daily activity calendar with sample records](docs/assets/screenshots/history-en.png)
@@ -264,7 +270,7 @@ The app uses Japanese when the Windows language preference is Japanese and Engli
 
 After an update, a notice at the top of the app shows the main changes. You can revisit them under **About → What's new** after dismissing the notice.
 
-The portable updater waits for the main screen to finish initializing. If the new version fails to start, the updater restores the previous application files.
+The portable updater waits for the main screen to finish initializing. If the new version fails to start, the updater attempts to restore changed application files. If recovery also fails, it does not automatically start the app; preserve `Data` and the update cache and recover by extracting an official ZIP to a separate folder. Failure stages and affected files are recorded in `update-errors.jsonl` in the update work directory.
 
 Portable builds can check for and apply updates from **About**. Downloads show received and total size while active or paused, transfer speed and estimated time remaining, elapsed time while waiting for data, retry counts, and verification and preparation stages. Downloads can be canceled. Downloads support pause and resume, including after restarting the app. Network failures or five minutes without data trigger up to three retries. The completed archive is verified with SHA-256. Local failures show the update stage, a cause when identified (such as low disk space or a file in use), and a code to share with support. The `Data` folder is retained during updates. Completed update downloads and temporary binary payloads are cleaned up automatically; update logs are retained. Information → Update settings shows storage usage. Manual cleanup is under Information → Advanced settings → Maintenance. For manual updates, close the app and replace the files while keeping `Data`.
 

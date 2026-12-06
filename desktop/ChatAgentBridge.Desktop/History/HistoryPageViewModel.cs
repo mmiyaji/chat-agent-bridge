@@ -356,6 +356,7 @@ public sealed partial class HistoryPageViewModel : ObservableObject
     public string CloseFiltersLabel => DesktopText.Get("Close");
     public string WorkspaceFilterLabel => DesktopText.Get("HistoryWorkspaceFilterLabel");
     public string SortLabel => DesktopText.Get("HistorySortLabel");
+    public string ShowSelectedSessionLabel => DesktopText.Get("HistoryShowSelectedSession");
     public string ClearSessionFiltersLabel => DesktopText.Get("HistoryClearSessionFilters");
     public string RenameSessionLabel => DesktopText.Get("HistoryRenameSession");
     public bool HasSessionFilters => !string.IsNullOrWhiteSpace(SearchQuery) ||
@@ -463,7 +464,7 @@ public sealed partial class HistoryPageViewModel : ObservableObject
         {
             nameof(ProviderFilters), nameof(SessionSortOptions), nameof(WorkspaceFilters),
             nameof(SearchLabel), nameof(SearchPlaceholder), nameof(ProviderLabel), nameof(FiltersLabel), nameof(CloseFiltersLabel),
-            nameof(WorkspaceFilterLabel), nameof(SortLabel), nameof(ClearSessionFiltersLabel),
+            nameof(WorkspaceFilterLabel), nameof(SortLabel), nameof(ShowSelectedSessionLabel), nameof(ClearSessionFiltersLabel),
             nameof(RenameSessionLabel), nameof(HasSessionFilters), nameof(SelectedSessionTitle),
             nameof(NoSessionSelectedText), nameof(SessionListEmptyHeading), nameof(SessionListEmptyDescription),
             nameof(SessionDetailEmptyHeading), nameof(SessionDetailEmptyDescription),
@@ -581,13 +582,14 @@ public sealed partial class HistoryPageViewModel : ObservableObject
             _ => filtered.OrderByDescending(static row => row.Binding.UpdatedAt).ToArray()
         };
 
+        var selected = selectedKey is null ? null : matches.FirstOrDefault(row => row.Binding.Key == selectedKey);
         var reset = ShouldBatchSessionResults(matches);
+        var selectionMoved = selected is not null && FilteredSessions.IndexOf(selected) != Array.IndexOf(matches, selected);
         if (reset) FilteredSessions.ReplaceAll(matches);
         else ReplaceItems(FilteredSessions, matches);
         HasFilteredSessions = matches.Length > 0;
-        var selected = selectedKey is null ? null : matches.FirstOrDefault(row => row.Binding.Key == selectedKey);
-        if (reset && selected is not null && Equals(SelectedSession, selected))
-            OnPropertyChanged(nameof(SelectedSession)); // A collection Reset clears ListView selection.
+        if ((reset || selectionMoved) && selected is not null && Equals(SelectedSession, selected))
+            OnPropertyChanged(nameof(SelectedSession)); // A removed or replaced item loses its ListView selection.
         else
             SelectedSession = selected;
         OnPropertyChanged(nameof(HasSessionFilters));

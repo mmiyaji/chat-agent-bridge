@@ -19,6 +19,40 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData("\"synthetic-private-value\"")]
+    [InlineData("{\"synthetic-private-value\":true}")]
+    public async Task LoadAsync_ReportsInvalidChatResultModeSafelyAndCanReadAfterManualRepair(string invalidJson)
+    {
+        var store = new SettingsStore(_directory);
+        var settings = new BridgeSettings { ChatResultMode = "manual", ShareApprovalsInChat = true };
+        await store.SaveAsync(settings);
+        var path = Path.Combine(_directory, "settings.json");
+        var original = await File.ReadAllTextAsync(path);
+        const string invalidChoice = "synthetic-private-value";
+
+        var saveError = await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(settings with { ChatResultMode = invalidChoice }));
+        Assert.DoesNotContain(invalidChoice, saveError.ToString(), StringComparison.Ordinal);
+        Assert.Equal(original, await File.ReadAllTextAsync(path));
+
+        var stored = JsonNode.Parse(original)!;
+        stored[nameof(BridgeSettings.ChatResultMode)] = JsonNode.Parse(invalidJson);
+        var malformed = stored.ToJsonString();
+        await File.WriteAllTextAsync(path, malformed);
+        var reloadedStore = new SettingsStore(_directory);
+
+        var loadError = await Assert.ThrowsAsync<InvalidDataException>(() => reloadedStore.LoadAsync());
+        Assert.True(SettingsStore.IsInvalidChatResultMode(loadError));
+        Assert.DoesNotContain(invalidChoice, loadError.ToString(), StringComparison.Ordinal);
+        Assert.Equal(malformed, await File.ReadAllTextAsync(path));
+
+        File.Delete(path);
+        await Assert.ThrowsAnyAsync<IOException>(() => reloadedStore.LoadAsync());
+
+        await File.WriteAllTextAsync(path, original);
+        Assert.Equal(settings, await reloadedStore.LoadAsync());
+    }
+
+    [Theory]
     [InlineData(AgentProfile.Gemini, "gemini", AgentProfile.DefaultGeminiArguments)]
     [InlineData(AgentProfile.GitHubCopilot, "copilot", AgentProfile.DefaultGitHubCopilotArguments)]
     public async Task SessionCliModelNamesPersistWithoutCatalogValidation(string provider, string executable, string arguments)
@@ -100,7 +134,8 @@ public sealed class SettingsStoreTests : IDisposable
         var stored = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
         stored[property] = value;
         await File.WriteAllTextAsync(path, stored.ToJsonString());
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.LoadAsync());
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => store.LoadAsync());
+        Assert.False(SettingsStore.IsInvalidChatResultMode(error));
     }
 
     [Fact]
