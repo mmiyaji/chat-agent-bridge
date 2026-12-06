@@ -94,6 +94,8 @@ window.CAB_EN = {
  "a7": "If the AI agent provider offers remote control through its official desktop app or another official client, we recommend using it. This app is an alternative for environments where the official feature is unavailable.",
  "q8": "How do I update?",
  "a8": "The Store version updates through the Store. The portable version checks for and applies updates from the app's About page. The <code>Data</code> folder is kept.",
+ "q9": "How is this different from OpenClaw?",
+ "a9": "<a href=\"https://docs.openclaw.ai/help/faq/what-is-openclaw\">OpenClaw</a> is a platform for running an AI assistant on your own infrastructure. Chat Agent Bridge has a narrower job: it passes requests from Slack, Mattermost, or Discord to a CLI already installed on your Windows PC, runs it in the folder you choose, and reports progress and results in the original conversation. It’s an option for sending development tasks to the Windows CLI you already use. It does not require or integrate with OpenClaw.",
  "link1": "GitHub",
  "link2": "Releases",
  "link3": "Privacy policy",

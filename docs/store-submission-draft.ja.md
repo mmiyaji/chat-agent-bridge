@@ -45,6 +45,60 @@ The publisher does not permit using this app to publish nudity or gratuitous gra
 
 The product is an unofficial alternative for environments where the AI provider's official remote-control feature cannot be used. AI subscriptions and service charges are separate. The app does not require a Chat Agent Bridge account. Contact mail@ruhenheim.org if additional test access is required. Existing users' bot tokens and AI logins are not supplied.
 
+## 1.1.4用 Microsoft Store 掲載文案（未登録・未提出）
+
+この案は、以下の変更を含む Store パッケージを検証したうえで使用します。ポータブル版専用の更新・復旧変更は Store の「このバージョンの最新情報」には含めません。OpenClaw との比較は紹介サイトの FAQ に置き、Store 本文は本製品の用途と必要な設定に絞ります。
+
+### 日本語
+
+**短い説明**
+
+外出先から、いつものチャットで自分の Windows PC の AI エージェントに作業を頼めます。
+
+**説明**
+
+Slack・Mattermost・Discord に作業を依頼すると、Chat Agent Bridge が Windows PC にインストール済みの Codex や Claude Code などを、指定した作業フォルダーで起動します。たとえば、移動中にスマートフォンからテストの実行を頼み、同じスレッドで進捗を確認したり、結果を受け取ったりできます。
+
+- PC 上のエージェントと、依頼を受け付けるユーザー・会話を指定できます。
+- 実行前に確認する条件や、結果を共有する方法を選べます。
+- PC からチャットサービスに接続するため、公開 URL やルーターのポート開放は不要です。
+
+AI エージェントの CLI は付属していません。利用する CLI のインストールとサインイン、対応するチャットサービスの Bot 設定が別途必要です。依頼を受け取るには、PC が起動してスリープしておらず、アプリがチャットに接続している必要があります。AI の利用枠や料金は、CLI で利用するサービスに従います。
+
+**このバージョンの最新情報**
+
+- チャット接続の設定画面から接続を開始できるようにし、変更後に再接続が必要な場合の案内を改善しました。
+- 一時的な接続断から復旧したときに、元のスレッドへの進捗投稿を再開する処理を改善しました。
+- ウィンドウが狭いときに会話一覧と会話の詳細を切り替えやすくしました。
+
+### English
+
+**Short description**
+
+Send a task from your usual chat app to the AI agent on your Windows PC, even when you’re away from your desk.
+
+**Description**
+
+Post a task in Slack, Mattermost, or Discord. Chat Agent Bridge launches an agent CLI already installed on your Windows PC, such as Codex or Claude Code, in the folder you choose. For example, ask it to run your tests from your phone, then follow progress and get the results in the same thread.
+
+- Choose the agent that runs requests, and which users and conversations can submit them.
+- Set when requests need approval and how results are shared.
+- Your PC connects out to the chat service. No public URL or router port forwarding is needed.
+
+Agent CLIs are not included. Install and sign in to the CLI you want to use, and configure a bot for a supported chat service. To accept requests, your PC must be on and awake and the app must be connected to chat. AI usage and billing follow the service you use with your CLI.
+
+**What's new in this version**
+
+- Start a chat connection from its settings screen and get clearer guidance when changes require reconnecting.
+- Improved resuming progress messages in the original thread after a temporary disconnection.
+- Navigate more easily between the conversation list and its details in a narrow window.
+
+### 審査担当者向け説明の訂正（上の過去の登録文は履歴）
+
+現行の初期値では、許可ユーザーの対象会話からの依頼は PC 側で都度承認せずに実行され、結果本文は元のスレッドへ自動共有されます。ファイル添付の確認は別設定で、初期値は毎回確認です。依頼承認・本文共有・添付承認はそれぞれ変更できます。次回申請では旧文中の既定値に関する説明を次の文に差し替えます。
+
+> Requests are restricted by the configured users and conversations. By default, requests from allowed users in eligible conversations run without a local approval prompt, and result text is posted to the original thread. File uploads require approval by default. Request approval, result sharing, and file-upload approval can be configured separately.
+
 ## 1.1.0用Store掲載説明案（Partner Center未登録）
 
 ### 日本語
