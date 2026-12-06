@@ -97,6 +97,7 @@ public sealed class ChatApprovalActionBrokerTests
     }
 
     [Fact]
+    [Trait("Category", "CriticalChatPR")]
     public async Task FailedLiveAuthorizationCannotAcceptFromButton()
     {
         var transport = new FakeActionTransport();
