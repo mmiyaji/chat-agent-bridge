@@ -12,6 +12,106 @@ namespace ChatAgentBridge.Transports.Tests;
 public sealed class TransportReconnectTests
 {
     [Fact]
+    [Trait("Category", "CriticalChatPR")]
+    public async Task Mattermost_round_trip_runs_the_offline_cli_and_replies_to_the_originating_thread()
+    {
+        const string input = "critical gate sample";
+        const string progressText = "fixture:working";
+        const string resultText = "fixture:critical gate sample";
+        var workspace = Directory.CreateTempSubdirectory("cab-critical-chat-");
+        using var time = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            // Fixed fixture: incoming text travels only through stdin, not script source or arguments.
+            var script = Path.Combine(workspace.FullName, "fixture.ps1");
+            await File.WriteAllTextAsync(script,
+                "$text = [Console]::In.ReadToEnd(); [Console]::Out.WriteLine('fixture:' + $text)", time.Token);
+            var posts = new ConcurrentQueue<(string Channel, string Thread, string Message)>();
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            LoopbackServer? server = null;
+            await using var serverLifetime = server = new LoopbackServer(HandleHttpAsync, HandleSocketAsync);
+            await using var transport = new MattermostWebSocketTransport();
+            var settings = new BridgeSettings
+            {
+                MattermostServerUrl = server.BaseUri.ToString(), MattermostChannelId = "channel-1",
+                MattermostToken = "local-test-token", MattermostAllowedUserIds = "member-1", MattermostBypassProxy = true,
+                WorkspaceRoot = workspace.FullName, AgentProvider = AgentProfile.Custom,
+                AgentExecutable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+                    "WindowsPowerShell", "v1.0", "powershell.exe"),
+                AgentArguments = $"-NoProfile -NonInteractive -File \"{script}\""
+            };
+            var run = transport.RunAsync(settings, async (request, ct) =>
+            {
+                try
+                {
+                    Assert.False(request.IsAccessRequest);
+                    Assert.Equal(input, request.Text);
+                    Assert.Equal("incoming-1", request.ThreadId);
+                    await transport.PostProgressAsync(request, progressText, ct);
+                    var result = await new AgentRunner().RunAsync(settings, request.Text, ct);
+                    Assert.True(result.Success, result.Error);
+                    await transport.ReplyAsync(request, result.Output.Trim(), ct);
+                    done.TrySetResult();
+                }
+                catch (Exception error)
+                {
+                    done.TrySetException(error);
+                    throw;
+                }
+            }, time.Token);
+            try
+            {
+                await done.Task.WaitAsync(time.Token);
+                Assert.Equal(new[] { ("channel-1", "incoming-1", progressText), ("channel-1", "incoming-1", resultText) }, posts.ToArray());
+            }
+            finally
+            {
+                time.Cancel();
+                await run.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            async Task HandleHttpAsync(HttpListenerContext context)
+            {
+                var path = context.Request.Url?.AbsolutePath;
+                if (context.Request.HttpMethod == "GET" && path == "/api/v4/users/me")
+                    await server!.WriteJsonAsync(context, HttpStatusCode.OK, "{\"id\":\"bot-1\",\"username\":\"cab-bot\",\"is_bot\":true}");
+                else if (context.Request.HttpMethod == "GET" && path == "/api/v4/users/member-1")
+                    await server!.WriteJsonAsync(context, HttpStatusCode.OK, "{\"id\":\"member-1\",\"username\":\"member\",\"is_bot\":false}");
+                else if (context.Request.HttpMethod == "POST" && path == "/api/v4/posts")
+                {
+                    using var body = await JsonDocument.ParseAsync(context.Request.InputStream, cancellationToken: time.Token);
+                    var post = body.RootElement;
+                    posts.Enqueue((post.GetProperty("channel_id").GetString()!, post.GetProperty("root_id").GetString()!,
+                        post.GetProperty("message").GetString()!));
+                    await server!.WriteJsonAsync(context, HttpStatusCode.Created,
+                        "{\"id\":\"outgoing-1\",\"channel_id\":\"channel-1\",\"root_id\":\"incoming-1\"}");
+                }
+                else if (path?.StartsWith("/api/v4/reactions", StringComparison.Ordinal) == true ||
+                    path?.EndsWith("/reactions", StringComparison.Ordinal) == true)
+                    await server!.WriteJsonAsync(context, HttpStatusCode.OK, "{}");
+                else await server!.WriteJsonAsync(context, HttpStatusCode.NotFound, "{}");
+            }
+
+            async Task HandleSocketAsync(int _, WebSocket socket, CancellationToken ct)
+            {
+                await ReadSocketMessageAsync(socket, ct);
+                await SendSocketJsonAsync(socket, "{\"seq_reply\":1,\"status\":\"OK\"}", ct);
+                var post = JsonSerializer.Serialize(new
+                {
+                    id = "incoming-1", channel_id = "channel-1", user_id = "member-1", message = "!cab " + input, root_id = ""
+                });
+                await SendSocketJsonAsync(socket, JsonSerializer.Serialize(new { @event = "posted", data = new { post } }), ct);
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+        }
+        finally
+        {
+            workspace.Delete(recursive: true);
+        }
+    }
+
+
+    [Fact]
     public async Task Mattermost_ignores_wrong_json_shapes_and_receives_the_next_post()
     {
         var received = new TaskCompletionSource<ChatRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -385,6 +485,7 @@ public sealed class TransportReconnectTests
     }
 
     [Fact]
+    [Trait("Category", "CriticalChatPR")]
     public async Task Mattermost_reconnects_after_socket_close_deduplicates_posts_and_keeps_progress_handles_valid()
     {
         var accepted = new TaskCompletionSource<ChatRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -392,6 +493,7 @@ public sealed class TransportReconnectTests
         var callbackEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var continueCallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondConnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var replayBarrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reconnecting = new TaskCompletionSource<ChatReconnectionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         var delivered = 0;
         var connectedCount = 0;
@@ -415,6 +517,11 @@ public sealed class TransportReconnectTests
         };
         var run = transport.RunAsync(settings, async (request, ct) =>
         {
+            if (request.MessageId == "after-replay")
+            {
+                replayBarrier.TrySetResult();
+                return;
+            }
             Interlocked.Increment(ref delivered);
             callbackEntered.TrySetResult();
             await continueCallback.Task.WaitAsync(ct);
@@ -429,7 +536,7 @@ public sealed class TransportReconnectTests
 
         await transport.UpdateProgressAsync(request, handle, "Still working", cancellation.Token);
         await secondConnected.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellation.Token);
-        await Task.Delay(150, cancellation.Token);
+        await replayBarrier.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellation.Token);
         Assert.Equal(1, Volatile.Read(ref delivered));
         Assert.Contains(server.HttpRequests, item => item.Method == "PUT" && item.Path.EndsWith("/api/v4/posts/progress-1/patch", StringComparison.Ordinal));
 
@@ -467,6 +574,12 @@ public sealed class TransportReconnectTests
                 continueCallback.TrySetResult();
                 return;
             }
+            // Receipt of the following event proves the replay was consumed before the assertion.
+            var barrierPost = JsonSerializer.Serialize(new
+            {
+                id = "after-replay", channel_id = "channel-1", user_id = "member-1", message = "!cab barrier", root_id = ""
+            });
+            await SendSocketJsonAsync(socket, JsonSerializer.Serialize(new { @event = "posted", data = new { post = barrierPost } }), ct);
             await Task.Delay(Timeout.InfiniteTimeSpan, ct);
         }
     }
@@ -579,6 +692,7 @@ public sealed class TransportReconnectTests
     }
 
     [Fact]
+    [Trait("Category", "CriticalChatPR")]
     public async Task Mattermost_live_access_settings_revoke_and_add_users_on_the_active_socket()
     {
         var firstAccepted = new TaskCompletionSource<ChatRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -611,7 +725,7 @@ public sealed class TransportReconnectTests
         var added = await addedAccepted.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellation.Token);
         Assert.Equal("added-user", added.MessageId);
         Assert.Equal(2, Volatile.Read(ref delivered));
-        Assert.All(accessRequesters, user => Assert.Equal("member-1", user));
+        Assert.Equal(new[] { "member-1" }, accessRequesters.ToArray());
         cancellation.Cancel();
         await run.WaitAsync(TimeSpan.FromSeconds(5));
 
