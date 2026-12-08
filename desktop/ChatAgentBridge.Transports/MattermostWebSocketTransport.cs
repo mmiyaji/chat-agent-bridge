@@ -603,7 +603,7 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
         if (HasTrigger(message))
         {
             text = message[Trigger.Length..].Trim();
-            if (AgentChatCommand.TryParse(message.Trim(), out _)) text = message.Trim();
+            if (AgentChatCommand.TryParse(message.Trim(), out _) || ChatControlCommand.IsAttachCommand(message)) text = message.Trim();
             return text.Length > 0;
         }
 
@@ -620,7 +620,7 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
                     if (text.Length == 0) return false;
                     if (HasTrigger(text))
                     {
-                        if (!AgentChatCommand.TryParse(text.Trim(), out _)) text = text[Trigger.Length..].Trim();
+                        if (!AgentChatCommand.TryParse(text.Trim(), out _) && !ChatControlCommand.IsAttachCommand(text)) text = text[Trigger.Length..].Trim();
                         else text = text.Trim();
                     }
                     return text.Length > 0;

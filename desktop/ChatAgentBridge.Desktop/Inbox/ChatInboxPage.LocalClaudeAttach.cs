@@ -1,0 +1,109 @@
+using ChatAgentBridge.Core.ClaudeCode;
+using ChatAgentBridge_Desktop.Localization;
+using ChatAgentBridge_Desktop.Notifications;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ChatAgentBridge_Desktop.Inbox;
+
+public sealed partial class ChatInboxPage
+{
+    private bool _reviewingLocalClaude;
+    private string? _localClaudeNotification;
+
+    private void ShowLocalClaudeAttachNotification()
+    {
+        App.PendingRequestNotifications.Resolve(_localClaudeNotification);
+        if (App.PendingRequestNotifications.TryNotifyPendingRequest(PendingNotificationKind.LocalClaudeAttach,
+            () => Task.CompletedTask, () => Task.CompletedTask, () => OpenInboxAsync(null), out var token))
+            _localClaudeNotification = token;
+    }
+
+    private async void DismissLocalClaudeAttach_Click(object sender, RoutedEventArgs args)
+    {
+        if (ViewModel.LocalClaudeAttach is { } pending) await ViewModel.DeclineLocalClaudeAttachAsync(pending);
+    }
+
+    private async void ReviewLocalClaudeAttach_Click(object sender, RoutedEventArgs args)
+    {
+        if (_reviewingLocalClaude || ViewModel.LocalClaudeAttach is not { } pending) return;
+        _reviewingLocalClaude = true;
+        try
+        {
+            var current = await ViewModel.ResolveLocalClaudeAttachAsync(pending, CancellationToken.None);
+            if (current is null) { ViewModel.Status = DesktopText.Get("ClaudeAttachUnavailable"); return; }
+            var sessions = await Task.Run(() => LocalClaudeSessions.List(current.WorkspaceRoot));
+            if (!ReferenceEquals(ViewModel.LocalClaudeAttach, pending)) return;
+            var choices = new ComboBox
+            {
+                PlaceholderText = DesktopText.Get("LocalClaudeListPlaceholder"),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MaxDropDownHeight = 240,
+                IsEnabled = sessions.Count != 0
+            };
+            foreach (var session in sessions)
+                choices.Items.Add(new TextBlock
+                {
+                    Text = (session.Title ?? DesktopText.Get("LocalClaudeUntitled")) + " · " +
+                        DesktopText.Get("LocalClaudeSessionMetadata", session.LastUpdated.ToLocalTime().ToString("g"),
+                            session.Id.ToString("D")[..8]),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            AutomationProperties.SetAutomationId(choices, "ClaudeAttachSessionList");
+            var closed = new CheckBox
+            {
+                Content = new TextBlock { Text = DesktopText.Get("LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
+                IsEnabled = sessions.Count != 0
+            };
+            AutomationProperties.SetAutomationId(closed, "ClaudeAttachClosed");
+            var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
+            if (sessions.Count == 0) error.Text = DesktopText.Get("LocalClaudeEmpty");
+            var body = new StackPanel { Spacing = 12 };
+            body.Children.Add(new TextBlock
+            {
+                Text = DesktopText.Get("ClaudeAttachDetails", pending.Chat.UserId, pending.Chat.ChannelId, current.WorkspaceRoot),
+                TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
+            });
+            body.Children.Add(choices);
+            body.Children.Add(closed);
+            body.Children.Add(error);
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot, RequestedTheme = App.Appearance.RequestedTheme,
+                Title = DesktopText.Get("ClaudeAttachTitle"), PrimaryButtonText = DesktopText.Get("ClaudeAttachApprove"),
+                CloseButtonText = DesktopText.Get("Cancel"), DefaultButton = ContentDialogButton.Close,
+                IsPrimaryButtonEnabled = false, Content = new ScrollViewer { MaxHeight = 380, Content = body }
+            };
+            AutomationProperties.SetAutomationId(dialog, "ClaudeAttachReview");
+            void Refresh() => dialog.IsPrimaryButtonEnabled = choices.SelectedIndex >= 0 && closed.IsChecked == true;
+            choices.SelectionChanged += (_, _) => { closed.IsChecked = false; Refresh(); };
+            closed.Checked += (_, _) => Refresh();
+            closed.Unchecked += (_, _) => Refresh();
+            dialog.PrimaryButtonClick += async (_, e) =>
+            {
+                var deferral = e.GetDeferral();
+                e.Cancel = true;
+                try
+                {
+                    var index = choices.SelectedIndex;
+                    if (index < 0 || closed.IsChecked != true) return;
+                    choices.IsEnabled = closed.IsEnabled = dialog.IsPrimaryButtonEnabled = false;
+                    e.Cancel = !await ViewModel.ApproveLocalClaudeAttachAsync(pending, sessions[index]);
+                    if (e.Cancel) error.Text = DesktopText.Get("ClaudeAttachUnavailable");
+                }
+                catch (Exception) { error.Text = DesktopText.Get("ClaudeAttachUnavailable"); }
+                finally
+                {
+                    if (e.Cancel) { choices.IsEnabled = closed.IsEnabled = true; closed.IsChecked = false; }
+                    deferral.Complete();
+                }
+            };
+            await dialog.ShowAsync();
+        }
+        catch (Exception) { ViewModel.Status = DesktopText.Get("ClaudeAttachUnavailable"); }
+        finally { _reviewingLocalClaude = false; }
+    }
+}

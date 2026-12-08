@@ -13,7 +13,7 @@ public sealed partial class ChatInboxViewModel
         var command = ChatControlCommand.Parse(request.Text);
         if (request.CancellationTargetMessageId is not null && command.Kind != ChatControlCommandKind.Stop) return true;
         if (command.Kind is ChatControlCommandKind.Answer or ChatControlCommandKind.ReservedInvalid) return true;
-        if (command.Kind is not (ChatControlCommandKind.Help or ChatControlCommandKind.Status or ChatControlCommandKind.Stop or ChatControlCommandKind.Model or
+        if (command.Kind is not (ChatControlCommandKind.Attach or ChatControlCommandKind.Help or ChatControlCommandKind.Status or ChatControlCommandKind.Stop or ChatControlCommandKind.Model or
             ChatControlCommandKind.Remember or ChatControlCommandKind.Memory or ChatControlCommandKind.Forget or ChatControlCommandKind.Usage or
             ChatControlCommandKind.Schedule)) return false;
         var completion = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -35,6 +35,11 @@ public sealed partial class ChatInboxViewModel
             var current = await _store.LoadAsync(token);
             Volatile.Write(ref _accessSettings, current);
             if (!CanHandleControl(transport, received, request, current)) return;
+            if (kind == ChatControlCommandKind.Attach)
+            {
+                await QueueLocalClaudeAttachAsync(transport, received, request, token);
+                return;
+            }
             if (kind == ChatControlCommandKind.Help)
             {
                 await ReplyToControlAsync(transport, received, request, DesktopText.Get("ChatControlHelp"), token);

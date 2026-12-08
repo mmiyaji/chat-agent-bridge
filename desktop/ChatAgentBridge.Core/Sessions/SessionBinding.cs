@@ -17,4 +17,10 @@ public sealed record SessionBinding(
     string? FirstApprovalFingerprint = null,
     string? DisplayName = null,
     string? NextAgentProvider = null,
-    string? FirstApprovalComponents = null);
+    string? FirstApprovalComponents = null,
+    string? LocalClaudeConfig = null,
+    string? LocalClaudeConnection = null)
+{
+    public bool HasLocalClaudeProvenance() => AgentArguments == SessionStore.LocalClaudeMarker ||
+        LocalClaudeConfig is not null || LocalClaudeConnection is not null;
+}

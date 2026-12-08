@@ -5,5 +5,6 @@ public enum PendingNotificationKind
 {
     ChatRequest,
     AiApproval,
-    AccessRequest
+    AccessRequest,
+    LocalClaudeAttach
 }

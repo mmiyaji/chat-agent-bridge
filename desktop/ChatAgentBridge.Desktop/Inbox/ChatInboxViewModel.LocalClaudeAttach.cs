@@ -1,0 +1,121 @@
+using ChatAgentBridge.Core;
+using ChatAgentBridge.Core.ClaudeCode;
+using ChatAgentBridge.Core.Sessions;
+using ChatAgentBridge.Transports;
+using ChatAgentBridge_Desktop.Localization;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace ChatAgentBridge_Desktop.Inbox;
+
+internal sealed record LocalClaudeAttachRequest(IChatTransport Transport, BridgeSettings Received, ChatRequest Chat,
+    SessionKey Key, DateTimeOffset ExpiresAt);
+
+public sealed partial class ChatInboxViewModel
+{
+    private LocalClaudeAttachRequest? _localClaudeAttach;
+    internal LocalClaudeAttachRequest? LocalClaudeAttach => _localClaudeAttach;
+    internal event Action? LocalClaudeAttachRequested;
+
+    [ObservableProperty]
+    public partial bool HasLocalClaudeAttach { get; set; }
+
+    private async Task QueueLocalClaudeAttachAsync(IChatTransport transport, BridgeSettings received,
+        ChatRequest request, CancellationToken token)
+    {
+        var current = await _store.LoadAsync(token);
+        if (!CanHandleControl(transport, received, request, current)) return;
+        if (!request.IsDirectMessage || request.Provider != "mattermost")
+        {
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachDmOnly"), token);
+            return;
+        }
+        var key = CreateControlScope(request, received);
+        if (!SessionStore.CanUseLocalClaudeChat(key, current))
+        {
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachUnavailable"), token);
+            return;
+        }
+        if (_localClaudeAttach is { } old && DateTimeOffset.UtcNow < old.ExpiresAt)
+        {
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachWaiting"), token);
+            return;
+        }
+        if (await _sessions.FindAsync(key, token) is not null || await _sessions.FindWorkspaceAsync(key, token) is not null)
+        {
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachExisting"), token);
+            return;
+        }
+        var pending = new LocalClaudeAttachRequest(transport, received, request, key, DateTimeOffset.UtcNow.AddMinutes(10));
+        _localClaudeAttach = pending;
+        HasLocalClaudeAttach = true;
+        LocalClaudeAttachRequested?.Invoke();
+        _ = ExpireLocalClaudeAttachAsync(pending, _connection?.Token ?? token);
+        await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachQueued"), token);
+    }
+
+    private async Task ExpireLocalClaudeAttachAsync(LocalClaudeAttachRequest pending, CancellationToken token)
+    {
+        try
+        {
+            var delay = pending.ExpiresAt - DateTimeOffset.UtcNow;
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, token);
+        }
+        catch (OperationCanceledException) { }
+        ClearLocalClaudeAttach(pending);
+    }
+
+    private void ClearLocalClaudeAttach(LocalClaudeAttachRequest pending)
+    {
+        if (!ReferenceEquals(_localClaudeAttach, pending)) return;
+        _localClaudeAttach = null;
+        HasLocalClaudeAttach = false;
+    }
+
+    internal async Task<BridgeSettings?> ResolveLocalClaudeAttachAsync(LocalClaudeAttachRequest pending,
+        CancellationToken token)
+    {
+        if (!ReferenceEquals(_localClaudeAttach, pending) || DateTimeOffset.UtcNow >= pending.ExpiresAt ||
+            !IsConnectionConfirmed || IsExecuting || IsConnectionActionInProgress) return null;
+        var current = await _store.LoadAsync(token);
+        return ReferenceEquals(_localClaudeAttach, pending) && DateTimeOffset.UtcNow < pending.ExpiresAt &&
+            CanHandleControl(pending.Transport, pending.Received, pending.Chat, current) &&
+            SessionStore.CanUseLocalClaudeChat(pending.Key, current) &&
+            ExecutionPolicy.IsWorkspaceTrusted(current, current.WorkspaceRoot) ? current : null;
+    }
+
+    internal async Task<bool> ApproveLocalClaudeAttachAsync(LocalClaudeAttachRequest pending, LocalClaudeSession session)
+    {
+        var remaining = pending.ExpiresAt - DateTimeOffset.UtcNow;
+        if (remaining <= TimeSpan.Zero || _connection is not { } connection) return false;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(connection.Token);
+        deadline.CancelAfter(remaining);
+        var token = deadline.Token;
+        var current = await ResolveLocalClaudeAttachAsync(pending, token);
+        if (current is null) return false;
+        using var operation = _sessions.TryBeginConversationOperation(pending.Key);
+        if (operation is null) return false;
+        if (!await _sessions.TryAttachLocalClaudeAsync(pending.Key, current, session, pending.ExpiresAt, token))
+            return false;
+        ClearLocalClaudeAttach(pending);
+        // A delivery failure does not undo a committed binding; the UI still reports success.
+        try
+        {
+            await ReplyToControlAsync(pending.Transport, pending.Received, pending.Chat,
+                DesktopText.Get("ClaudeAttachConnected"), connection.Token);
+        }
+        catch (Exception) { Status = DesktopText.Get("ClaudeAttachConnectedLocally"); }
+        return true;
+    }
+
+    internal async Task DeclineLocalClaudeAttachAsync(LocalClaudeAttachRequest pending)
+    {
+        if (!ReferenceEquals(_localClaudeAttach, pending)) return;
+        ClearLocalClaudeAttach(pending);
+        try
+        {
+            await ReplyToControlAsync(pending.Transport, pending.Received, pending.Chat,
+                DesktopText.Get("ClaudeAttachDeclined"), _connection?.Token ?? new CancellationToken(true));
+        }
+        catch (Exception) { }
+    }
+}

@@ -1,0 +1,114 @@
+
+param([string]$AppDirectory=(Join-Path $PSScriptRoot 'artifacts/claude-dm-attach-preview'))
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Security
+$root=Join-Path $env:TEMP ('cab-attach-ui-'+[guid]::NewGuid().ToString('N')); "EVIDENCE=$root"
+$data=Join-Path $root data; $work=Join-Path $root project; $config=Join-Path $root claude
+$bucket=[regex]::Replace($work,'[^A-Za-z0-9]','-')
+$sessions=Join-Path $config "projects/$bucket"; $registry=Join-Path $config sessions
+New-Item -ItemType Directory -Path $data,$work,$sessions,$registry -Force|Out-Null
+$id=[guid]::NewGuid().ToString('D')
+$file=Join-Path $sessions "$id.jsonl"
+@(
+ (@{type='custom-title';sessionId=$id;customTitle='CAB private synthetic title'}|ConvertTo-Json -Compress)
+ (@{type='user';sessionId=$id;cwd=$work;isSidechain=$false;message=@{content='CAB private synthetic prior turn'}}|ConvertTo-Json -Compress)
+) | Set-Content -Encoding utf8NoBOM -LiteralPath $file
+function waitfor($f,$desc,[int]$sec=22){$limit=(Get-Date).AddSeconds($sec);do{$v=&$f;if($v){return $v};Start-Sleep -Milliseconds 170}while((Get-Date)-lt$limit);throw "Timed out: $desc"}
+function json($name,$x){$x|ConvertTo-Json -Depth 8|Set-Content -Encoding utf8NoBOM -LiteralPath (Join-Path $data $name)}
+$portFile=Join-Path $root port.txt
+$fixture=Join-Path $PSScriptRoot fixtures/conversation-chat-server.cjs
+$exe=Join-Path $AppDirectory ChatAgentBridge.Desktop.exe
+$agent=Join-Path $PSScriptRoot ChatAgentBridge.TestAgent/bin/Debug/net10.0/ChatAgentBridge.TestAgent.exe
+if(!(Test-Path $agent)){throw 'Build the offline test agent first.'}
+$node=[Diagnostics.ProcessStartInfo]::new((Get-Command node.exe).Source)
+$node.UseShellExecute=$true
+$node.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden
+$node.ArgumentList.Add($fixture); $node.ArgumentList.Add($portFile)
+$server=[Diagnostics.Process]::Start($node)
+$p=$null
+try {
+ [void](waitfor {Test-Path $portFile} 'loopback server port' 10)
+ $endpoint='http://127.0.0.1:'+(Get-Content $portFile -Raw).Trim()
+ $protected='dpapi:'+ [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('offline-ui-fixture'),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser))
+ json settings.json @{SchemaVersion=1;WorkspaceRoot=$work;TrustedWorkspaceRoots=$work;AgentProvider='claude';AgentMode='exec';AgentExecutable=$agent;AgentPermissionMode='read-only';AutoConnectProvider='none';ChatApprovalMode='auto';ChatResultMode='auto';RequireApproval=$false;MattermostServerUrl=$endpoint;MattermostChannelId='ui-channel';MattermostToken=$protected;MattermostAllowedUserIds='alice';MattermostAllowDirectMessages=$true}
+ json onboarding.json @{SchemaVersion=3;Step=4;Status='completed'}
+ json consent.json @{PolicyVersion='2026-10-20.2';AcceptedAtUtc=[DateTimeOffset]::UtcNow.ToString('O')}
+ json language.json @{Language='en'}
+ json appearance.json @{Theme='light'}
+ json portable-update.json @{SchemaVersion=1;AutomaticChecksEnabled=$false}
+ $s=[Diagnostics.ProcessStartInfo]::new($exe)
+ $s.WorkingDirectory=$root
+ $s.ArgumentList.Add('--data-dir');$s.ArgumentList.Add($data)
+ $s.Environment['CAB_WINUI_DATA_DIR']=$data
+ $s.Environment['CLAUDE_CONFIG_DIR']=$config
+ $s.Environment['CAB_TEST_AGENT_VERSION']='Claude Code 1.2.3 (offline fixture)'
+ $p=[Diagnostics.Process]::Start($s)
+ $hw=waitfor {$p.Refresh();if($p.MainWindowHandle -ne [IntPtr]::Zero){$p.MainWindowHandle}} 'app window' 30
+ function el($value,[bool]$byName=$false){
+   $tree=[Windows.Automation.AutomationElement]::FromHandle($hw)
+   $property=if($byName){[Windows.Automation.AutomationElement]::NameProperty}else{[Windows.Automation.AutomationElement]::AutomationIdProperty}
+   $tree.FindFirst([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.PropertyCondition]::new($property,$value))
+ }
+ function go($name){$e=waitfor {$x=el $name;if($x -and $x.Current.IsEnabled){$x}} $name;$pat=$null;if($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pat)){$pat.Invoke()}else{$e.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()}}
+ function send($msg,$channel='ui-dm',$author='alice',$post='attach-root',$thread='', [bool]$quiet=$false){
+  $body=ConvertTo-Json -Compress @{text=$msg;channel=$channel;user=$author;id=$post;thread=$thread;plain=$quiet}
+  Invoke-RestMethod "$endpoint/test/request" -ContentType application/json -Method Post -Body $body|Out-Null
+ }
+ function replies { (Invoke-RestMethod "$endpoint/test/results").replies }
+ function shot($name){winapp ui screenshot -a $p.Id -w $hw.ToInt64() -o (Join-Path $root $name)|Out-Null}
+ function assert($check,$message){if(!$check){throw $message}}
+ function not-run { assert (!(Test-Path (Join-Path $data 'history.json')) -or !(Select-String -Quiet -Path (Join-Path $data 'history.json') -Pattern '"startedAt"')) 'A request ran before local approval' }
+ go NavChat;go ConnectMattermost
+ [void](waitfor {(Invoke-RestMethod "$endpoint/test/results").connections -eq 1} 'connected')
+ send 'attach' 'ui-channel' 'alice' 'not-dm'
+ [void](waitfor {replies|Where-Object message -like '*one-to-one*'} 'channel denied')
+ send 'attach' 'ui-dm' 'bob' 'not-allowed'
+ Start-Sleep -Milliseconds 500
+ assert (!(el ClaudeAttachReviewButton) -or (el ClaudeAttachReviewButton).Current.IsOffscreen) 'Unauthorized user opened attach'
+ not-run
+ send 'attach'
+ [void](waitfor {replies|Where-Object message -like '*expires in 10 minutes*'} 'DM queued')
+ send 'do not run before approval' 'ui-dm' 'alice' 'hold' 'attach-root' $true
+ [void](waitfor {replies|Where-Object message -like '*Nothing has run*'} 'pending chat gated')
+ not-run
+ go ClaudeAttachReviewButton
+ $combo=waitfor {el ClaudeAttachSessionList} 'session picker'
+ assert (!(el PrimaryButton).Current.IsEnabled) 'Choice and close confirmation must be explicit'
+ $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+ $choice=waitfor {
+   $tree=[Windows.Automation.AutomationElement]::FromHandle($hw)
+   $tree.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) |
+     Where-Object {$_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem -and $_.Current.Name -like '*CAB private synthetic title*'}|Select-Object -First 1
+ } 'synthetic session choice'
+ $choice.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+ (waitfor {el ClaudeAttachClosed} "original CLI close acknowledgment").GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+ shot 'dm-attach-review.png'
+ $liveRegistry=Join-Path $registry "$PID.json"
+ @{pid=$PID;sessionId=$id}|ConvertTo-Json -Compress|Set-Content -Encoding utf8NoBOM -LiteralPath $liveRegistry
+ go PrimaryButton
+ [void](waitfor {el 'The request or session is unavailable. Check the current trusted working folder, close the original CLI, and try again.' $true} 'live CLI rejected')
+ assert (@(replies|Where-Object message -like 'Connected. Reply*').Count -eq 0) 'A live CLI was attached'
+ Remove-Item -LiteralPath $liveRegistry
+ (waitfor {el ClaudeAttachClosed} 'close acknowledgment after rejection').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+ go PrimaryButton
+ [void](waitfor {replies|Where-Object message -like 'Connected. Reply*'} 'attach confirmation')
+ not-run
+ $store=Get-Content (Join-Path $data sessions.json) -Raw|ConvertFrom-Json
+ assert (@($store.Bindings).Count -eq 1 -and $store.Bindings[0].SessionId -eq $id) 'Wrong saved binding'
+ send 'fixture-launch-contract' 'ui-dm' 'alice' 'after-attach' 'attach-root' $true
+ [void](waitfor {replies|Where-Object message -like '*claude-e2e: resumed*'} 'same session resumed' 35)
+ $contract=Get-Content (Join-Path $work launch-contract.json) -Raw|ConvertFrom-Json
+ $resumeArg=[array]::IndexOf($contract.arguments,'--resume')
+ $modeArg=[array]::IndexOf($contract.arguments,'--permission-mode')
+ assert ($resumeArg -ge 0 -and $contract.arguments[$resumeArg+1] -eq $id -and $modeArg -ge 0 -and $contract.arguments[$modeArg+1] -eq 'plan') 'Wrong CLI session or permission mode'
+ $items=replies
+ assert (@($items|Where-Object {$_.message -like '*CAB private synthetic*' -or $_.message -like "*$work*" -or $_.message -like "*$id*"}).Count -eq 0) 'Private session metadata reached chat'
+ assert (@($items|Where-Object {$_.message -like '*claude-e2e: resumed*' -and $_.root_id -eq 'attach-root' -and $_.channel_id -eq 'ui-dm'}).Count -eq 1) 'Result posted to incorrect conversation'
+ 'PASS: unauthorized and shared chat rejected; explicit PC consent; pending messages do not run; exact session resumes in its own DM thread; private metadata not shared.'
+}
+catch { if($hw) { shot 'failure.png' }; throw }
+finally {
+ if($p -and !$p.HasExited -and $p.Path -eq $exe){[void]$p.CloseMainWindow();[void]$p.WaitForExit(3500)}
+ if($p -and !$p.HasExited -and $p.Path -eq $exe){Stop-Process -InputObject $p}
+ if($server -and !$server.HasExited){Stop-Process -InputObject $server}
+}

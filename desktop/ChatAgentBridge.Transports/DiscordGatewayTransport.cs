@@ -1028,7 +1028,7 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
     private static string CleanPrompt(string text, string? bot)
     {
         string prompt = text;
-        if (HasTrigger(prompt)) prompt = prompt[4..].Trim();
+        if (HasTrigger(prompt) && !ChatControlCommand.IsAttachCommand(prompt)) prompt = prompt[4..].Trim();
         if (!string.IsNullOrWhiteSpace(bot)) prompt = prompt.Replace($"<@{bot}>", " ", StringComparison.Ordinal).Replace($"<@!{bot}>", " ", StringComparison.Ordinal).Trim();
         return prompt;
     }

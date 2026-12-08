@@ -885,6 +885,7 @@ public sealed partial class ChatInboxViewModel : ObservableObject
                     return;
                 }
                 Volatile.Write(ref _accessSettings, accessSettings);
+                if (request.IsAccessRequest && ChatControlCommand.Parse(request.Text).Kind is ChatControlCommandKind.Attach) return;
                 if (request.IsAccessRequest)
                 {
                     // The user may have been allowed since the transport filtered this post.
@@ -1052,6 +1053,9 @@ public sealed partial class ChatInboxViewModel : ObservableObject
             var binding = await _sessions.FindExecutionBindingAsync(key, token);
             var workspaceSettings = await _sessions.ApplyWorkspaceAsync(key, await _store.LoadAsync(token), token);
             var effectiveSettings = ConversationExecutionPolicy.GetEffectiveSettings(workspaceSettings, binding);
+            if (binding is { } attached && attached.HasLocalClaudeProvenance() &&
+                (!item.Request.IsDirectMessage || !SessionStore.IsLocalClaudeChatBindingValid(attached, key, effectiveSettings)))
+                throw new InvalidOperationException(DesktopText.Get("ClaudeAttachUnavailable"));
             item.EffectiveSettings = effectiveSettings;
             item.ApprovalPreviewSettings = effectiveSettings;
             item.IsApprovalPreviewUnavailable = false;

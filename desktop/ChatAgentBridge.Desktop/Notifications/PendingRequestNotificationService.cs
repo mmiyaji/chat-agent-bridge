@@ -190,7 +190,8 @@ public sealed class PendingRequestNotificationService
         if (!IsAvailable || approve is null || decline is null || open is null)
             return false;
 
-        var entry = _pending.Add(kind, PendingLifetime, approve, decline, open, aiApprovalBody);
+        var lifetime = kind == PendingNotificationKind.LocalClaudeAttach ? TimeSpan.FromMinutes(10) : PendingLifetime;
+        var entry = _pending.Add(kind, lifetime, approve, decline, open, aiApprovalBody);
         var candidate = entry.Token;
 
         try
@@ -206,7 +207,7 @@ public sealed class PendingRequestNotificationService
                 return false;
             }
             token = candidate;
-            _ = ExpireAfterAsync(candidate, PendingLifetime);
+            _ = ExpireAfterAsync(candidate, lifetime);
             SetStatus(DesktopText.Get("NotificationPendingShown"));
             return true;
         }
@@ -276,6 +277,7 @@ public sealed class PendingRequestNotificationService
                 string.IsNullOrWhiteSpace(aiApprovalBody) ? DesktopText.Get("NotificationAiApprovalBody") : aiApprovalBody),
             PendingNotificationKind.AccessRequest => (DesktopText.Get("NotificationAccessRequestTitle"),
                 string.IsNullOrWhiteSpace(aiApprovalBody) ? DesktopText.Get("NotificationAccessRequestBody") : aiApprovalBody),
+            PendingNotificationKind.LocalClaudeAttach => (DesktopText.Get("ClaudeAttachTitle"), DesktopText.Get("ClaudeAttachNotification")),
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         var approveText = DesktopText.Get(kind == PendingNotificationKind.AccessRequest ? "AccessRequestAllow" : "ApproveAndRun");
@@ -285,9 +287,10 @@ public sealed class PendingRequestNotificationService
             .AddArgument(ActionArgument, "open")
             .AddText(title)
             .AddText(body)
-            .AddButton(CreateButton(approveText, token, "approve"))
-            .AddButton(CreateButton(DesktopText.Get("Deny"), token, "decline"))
             .SetDuration(AppNotificationDuration.Long);
+        if (kind != PendingNotificationKind.LocalClaudeAttach)
+            builder.AddButton(CreateButton(approveText, token, "approve"))
+                .AddButton(CreateButton(DesktopText.Get("Deny"), token, "decline"));
         if (_relayStarted) builder.AddArgument(OwnerArgument, _relay.OwnerId);
         AppNotification notification = builder.BuildNotification();
 

@@ -1512,4 +1512,8 @@ Keep this app and your local PC running to stay connected.</value>
   <data name="LocalClaudeClear.Content" xml:space="preserve"><value>Clear selection</value></data>
   <data name="LocalClaudeClear.AutomationProperties.Name" xml:space="preserve"><value>Clear the selected Claude Code session</value></data>
   <data name="LocalClaudeSelectedNotice.Message" xml:space="preserve"><value>Run continues the same session using CAB’s configured execution permissions. Keep the original CLI closed.</value></data>
+  <data name="ClaudeAttachNotice.Title" xml:space="preserve"><value>Claude Code connection request</value></data>
+  <data name="ClaudeAttachNotice.Message" xml:space="preserve"><value>Review the DM and choose a session within 10 minutes.</value></data>
+  <data name="ClaudeAttachReviewButton.Content" xml:space="preserve"><value>Review request</value></data>
+  <data name="ClaudeAttachDismissButton.Content" xml:space="preserve"><value>Dismiss</value></data>
 </root>

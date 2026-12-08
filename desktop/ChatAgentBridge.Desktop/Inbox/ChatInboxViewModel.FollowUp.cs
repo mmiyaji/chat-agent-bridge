@@ -15,6 +15,11 @@ public sealed partial class ChatInboxViewModel
         BridgeSettings settings, CancellationToken token)
     {
         if (token.IsCancellationRequested || _closing) return;
+        if (_localClaudeAttach is { } pending && CreateControlScope(request, settings) == pending.Key)
+        {
+            await ReplyToControlAsync(transport, settings, request, DesktopText.Get("ClaudeAttachWaiting"), token);
+            return;
+        }
         if (Requests.Count >= 100)
         {
             var completed = Requests.FirstOrDefault(item => item.State is not ("承認待ち" or "実行中" or "追加指示の受領待ち"));

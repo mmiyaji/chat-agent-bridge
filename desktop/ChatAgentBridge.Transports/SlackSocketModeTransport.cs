@@ -328,7 +328,7 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
 
         var root = threadTimestamp ?? timestamp;
         var normalized = Regex.Replace(text, "<@[A-Z0-9]+>", " ", RegexOptions.IgnoreCase).Trim();
-        if (StartsWithTrigger(normalized) && !AgentChatCommand.TryParse(normalized, out _))
+        if (StartsWithTrigger(normalized) && !AgentChatCommand.TryParse(normalized, out _) && !ChatControlCommand.IsAttachCommand(normalized))
             normalized = normalized[Trigger.Length..].Trim();
         if (normalized.Length == 0) return null;
         var files = ReadIncomingFiles(evt, out var filesError);

@@ -1,5 +1,6 @@
 using ChatAgentBridge.Core;
 using ChatAgentBridge.Core.AppServer;
+using ChatAgentBridge.Core.Localization;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -34,6 +35,9 @@ public sealed class SessionAgentRunner
     {
         settings = await _store.ApplyWorkspaceAsync(key, settings, cancellationToken).ConfigureAwait(false);
         var existing = await _store.FindExecutionBindingAsync(key, cancellationToken).ConfigureAwait(false);
+        if (existing is { } imported && imported.HasLocalClaudeProvenance() &&
+            !SessionStore.IsLocalClaudeChatBindingValid(imported, key, settings))
+            return new AgentRunResult(false, -1, "", CoreText.Get("LocalClaudeResumeUnavailable"));
         prompt = await _store.PrepareHandoffPromptAsync(key, prompt, cancellationToken).ConfigureAwait(false);
         if (existing?.AgentPermissionMode is not null)
             settings = settings with { AgentPermissionMode = existing.AgentPermissionMode };
@@ -66,7 +70,8 @@ public sealed class SessionAgentRunner
             if (!SamePath(existing.WorkspaceRoot, workspace) ||
                 !SameExecutable(existing.AgentExecutable, executable) ||
                 (tracksCodex && !AgentArgumentParser.Parse(existing.AgentArguments).SequenceEqual(DefaultCodexArguments, StringComparer.Ordinal)) ||
-                (tracksClaude && !string.Equals(existing.AgentArguments, ClaudeSessionMarker, StringComparison.Ordinal)))
+                (tracksClaude && !string.Equals(existing.AgentArguments,
+                    existing.HasLocalClaudeProvenance() ? SessionStore.LocalClaudeMarker : ClaudeSessionMarker, StringComparison.Ordinal)))
                 throw new InvalidOperationException("The saved agent session is bound to different provider settings, workspace, or executable. Detach the session before changing its settings.");
 
             var resumedSettings = settings with
@@ -78,7 +83,13 @@ public sealed class SessionAgentRunner
                 AgentModel = existing.Model ?? settings.AgentModel,
                 AgentReasoningEffort = EffectiveEffort(existing, settings)
             };
-            var resumed = await _runner.RunAsync(resumedSettings, prompt, progress, activeTurnChanged, cancellationToken).ConfigureAwait(false);
+            var resumed = existing.LocalClaudeConfig is { } config
+                ? await _runner.RunWithOptionsAsync(resumedSettings, prompt, (options ?? new AppServerRunOptions()) with
+                {
+                    Progress = progress, ActiveTurnChanged = activeTurnChanged,
+                    LocalClaudeResume = new(Guid.Parse(existing.SessionId), existing.WorkspaceRoot, config, null, existing.UpdatedAt)
+                }, cancellationToken).ConfigureAwait(false)
+                : await _runner.RunAsync(resumedSettings, prompt, progress, activeTurnChanged, cancellationToken).ConfigureAwait(false);
             var resumedClaude = tracksClaude ? resumed.Claude ?? ClaudeOutputParser.Parse(resumed.Output) : null;
             if (tracksClaude && resumed.Success && resumedClaude?.HasResult != true)
                 resumed = FailClosed(resumed, "Claude Code exited successfully without a terminal result event; the saved session was retained.");
@@ -238,7 +249,7 @@ public sealed class SessionAgentRunner
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspace));
     }
 
-    private static string NormalizeExecutableIdentity(string executable, string workspace)
+    internal static string NormalizeExecutableIdentity(string executable, string workspace)
     {
         if (string.IsNullOrWhiteSpace(executable)) throw new ArgumentException("An agent executable is required.", nameof(executable));
         if (Path.IsPathFullyQualified(executable)) return Path.GetFullPath(executable);

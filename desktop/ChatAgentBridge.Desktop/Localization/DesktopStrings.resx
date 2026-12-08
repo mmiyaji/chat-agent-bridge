@@ -1178,4 +1178,16 @@ After: {2}</value></data>
   <data name="LocalClaudeWorkspaceAccessible" xml:space="preserve"><value>Working folder: {0}</value></data>
   <data name="LocalClaudeListPlaceholder" xml:space="preserve"><value>Select a session</value></data>
   <data name="LocalClaudeSessionMetadata" xml:space="preserve"><value>Updated {0} · ID {1}</value></data>
+  <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>Use !cab attach in a one-to-one Mattermost DM with CAB.</value></data>
+  <data name="ClaudeAttachUnavailable" xml:space="preserve"><value>The request or session is unavailable. Check the current trusted working folder, close the original CLI, and try again.</value></data>
+  <data name="ClaudeAttachWaiting" xml:space="preserve"><value>A connection request is awaiting review in CAB on the PC. Nothing has run.</value></data>
+  <data name="ClaudeAttachExisting" xml:space="preserve"><value>This thread already has a conversation. Send !cab attach as a new message in the DM.</value></data>
+  <data name="ClaudeAttachQueued" xml:space="preserve"><value>Open CAB on the PC to choose a Claude Code session. The request expires in 10 minutes. After connecting, reply in this same thread.</value></data>
+  <data name="ClaudeAttachConnected" xml:space="preserve"><value>Connected. Reply in this thread to continue the selected Claude Code conversation.</value></data>
+  <data name="ClaudeAttachConnectedLocally" xml:space="preserve"><value>The session was connected, but the DM confirmation could not be sent.</value></data>
+  <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermost user: {0}&#10;DM: {1}&#10;Working folder: {2}&#10;&#10;CAB does not post prior messages. Future answers may refer to that conversation, so only connect it if this recipient may see its contents.</value></data>
+  <data name="ClaudeAttachDeclined" xml:space="preserve"><value>The request was declined on the PC. No session was connected.</value></data>
+  <data name="ClaudeAttachTitle" xml:space="preserve"><value>Claude Code connection request</value></data>
+  <data name="ClaudeAttachApprove" xml:space="preserve"><value>Connect to this DM</value></data>
+  <data name="ClaudeAttachNotification" xml:space="preserve"><value>Open CAB to review the request and select a session. Nothing has run.</value></data>
 </root>

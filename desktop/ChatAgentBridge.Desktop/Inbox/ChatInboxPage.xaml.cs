@@ -56,6 +56,12 @@ public sealed partial class ChatInboxPage : Page
         ViewModel.ServerApprovalHandler = serverDialogs.ApproveAsync;
         ViewModel.ServerInputHandler = serverDialogs.InputAsync;
         ViewModel.RequestReceived += NotifyRequest;
+        ViewModel.LocalClaudeAttachRequested += ShowLocalClaudeAttachNotification;
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ViewModel.HasLocalClaudeAttach) && !ViewModel.HasLocalClaudeAttach)
+                App.PendingRequestNotifications.Resolve(_localClaudeNotification);
+        };
         ViewModel.AccessRequestReceived += NotifyAccessRequest;
         ViewModel.PropertyChanged += (_, args) =>
         {

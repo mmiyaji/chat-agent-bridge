@@ -16,7 +16,8 @@ public enum ChatControlCommandKind
     Forget,
     Usage,
     Schedule,
-    ReservedInvalid
+    ReservedInvalid,
+    Attach
 }
 
 /// <summary>A parsed, reserved command from a chat message. Parsing does not grant authorization.</summary>
@@ -32,6 +33,16 @@ public sealed record ChatControlCommand(
         @"^answer\s+(?<code>[0-9a-f]{12})\s+(?<number>[1-9][0-9]{0,2})\s+(?<answer>\S[\s\S]*)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    public static bool IsAttachCommand(string? text)
+    {
+        var value = text?.Trim() ?? "";
+        if (!value.StartsWith("!cab", StringComparison.OrdinalIgnoreCase) ||
+            value.Length <= 4 || !char.IsWhiteSpace(value[4])) return false;
+        var verb = value[4..].TrimStart();
+        return verb.StartsWith("attach", StringComparison.OrdinalIgnoreCase) &&
+            (verb.Length == 6 || char.IsWhiteSpace(verb[6]));
+    }
+
     public static ChatControlCommand Parse(string? text)
     {
         var value = text?.Trim() ?? string.Empty;
@@ -40,6 +51,8 @@ public sealed record ChatControlCommand(
         if (value.StartsWith("!cab", StringComparison.OrdinalIgnoreCase) &&
             (value.Length == 4 || char.IsWhiteSpace(value[4])))
         {
+            if (IsAttachCommand(value)) return new(value[4..].Trim().Equals("attach", StringComparison.OrdinalIgnoreCase)
+                ? ChatControlCommandKind.Attach : ChatControlCommandKind.ReservedInvalid);
             value = value.Length == 4 ? string.Empty : value[4..].TrimStart();
         }
 
