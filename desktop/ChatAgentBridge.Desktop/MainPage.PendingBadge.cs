@@ -8,7 +8,9 @@ namespace ChatAgentBridge_Desktop;
 
 public sealed partial class MainPage
 {
-    // Requests waiting for a decision stay visible from any page as a count on the sidebar Chat item.
+    private Action? _refreshPendingChatBadge;
+
+    // Keep unanswered chat actions visible even when the user is on another page.
     private void InitializePendingBadge()
     {
         var chat = MainNavigation.MenuItems.OfType<NavigationViewItem>().First(item => item.Tag as string == "chat");
@@ -18,15 +20,28 @@ public sealed partial class MainPage
         chat.InfoBadge = badge;
         void Update()
         {
-            var count = InboxPage.ViewModel.PendingApprovalCount;
+            var approvals = InboxPage.ViewModel.PendingApprovalCount;
+            var hasAttach = InboxPage.ViewModel.HasLocalClaudeAttach;
+            var count = approvals + (hasAttach ? 1 : 0);
             badge.Value = count;
             badge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetName(badge, DesktopText.Get("NavChatPendingBadge", count));
+
+            var chatLabel = MrtText.Get("NavChat.Content");
+            var approvalsLabel = approvals > 0 ? DesktopText.Get("NavChatPendingBadge", approvals) : null;
+            var attachLabel = hasAttach ? DesktopText.Get("NavChatPendingAttach") : null;
+            var summary = string.Join(", ", new[] { approvalsLabel, attachLabel }.OfType<string>());
+            AutomationProperties.SetName(badge, summary);
+            // The NavigationViewItem itself is the keyboard focus target in both pane modes.
+            AutomationProperties.SetName(chat, count > 0
+                ? DesktopText.Get("NavChatPendingAccessibility", chatLabel, summary)
+                : chatLabel);
         }
         InboxPage.ViewModel.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(ChatInboxViewModel.PendingApprovalCount)) Update();
+            if (args.PropertyName is nameof(ChatInboxViewModel.PendingApprovalCount) or nameof(ChatInboxViewModel.HasLocalClaudeAttach))
+                Update();
         };
+        _refreshPendingChatBadge = Update;
         Update();
     }
 }

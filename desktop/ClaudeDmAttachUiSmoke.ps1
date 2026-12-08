@@ -59,6 +59,7 @@ try {
  function replies { (Invoke-RestMethod "$endpoint/test/results").replies }
  function shot($name){winapp ui screenshot -a $p.Id -w $hw.ToInt64() -o (Join-Path $root $name)|Out-Null}
  function assert($check,$message){if(!$check){throw $message}}
+ function attach-badge { $chat=el NavChat; $chat -and $chat.Current.Name -like '*Claude Code connection request pending*' }
  function not-run { assert (!(Test-Path (Join-Path $data 'history.json')) -or !(Select-String -Quiet -Path (Join-Path $data 'history.json') -Pattern '"startedAt"')) 'A request ran before local approval' }
  go NavChat;go ConnectMattermost
  [void](waitfor {(Invoke-RestMethod "$endpoint/test/results").connections -eq 1} 'connected')
@@ -71,10 +72,14 @@ try {
  not-run
  send 'attach' 'ui-dm' 'alice' 'stale-post' '' $false ([DateTimeOffset]::UtcNow.AddMinutes(-11).ToUnixTimeMilliseconds())
  [void](waitfor {replies|Where-Object message -like '*request is stale*'} 'expired remote post refused')
- send 'attach' 'ui-dm' 'alice' 'nested-post' 'old-root'
+ send '@cc-agent-bot attach' 'ui-dm' 'alice' 'nested-post' 'old-root' $true
  [void](waitfor {replies|Where-Object message -like '*not as a thread reply*'} 'nested attach refused')
- send 'attach'
+ go NavAbout
+ send '@cc-agent-bot attach' 'ui-dm' 'alice' 'attach-root' '' $true
  [void](waitfor {replies|Where-Object message -like '*expires in 10 minutes*'} 'DM queued')
+ [void](waitfor {attach-badge} 'Chat badge visible from another page')
+ shot 'dm-attach-pending-badge.png'
+ go NavChat
  send 'do not run before approval' 'ui-dm' 'alice' 'hold' 'attach-root' $true
  [void](waitfor {replies|Where-Object message -like '*Nothing has run*'} 'pending chat gated')
  not-run
@@ -99,6 +104,7 @@ try {
  (waitfor {el ClaudeAttachClosed} 'close acknowledgment after rejection').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
  go PrimaryButton
  [void](waitfor {replies|Where-Object message -like 'Connected. Reply*'} 'attach confirmation')
+ [void](waitfor {!(attach-badge)} 'badge clears on approval')
  not-run
  $store=Get-Content (Join-Path $data sessions.json) -Raw|ConvertFrom-Json
  assert (@($store.Bindings).Count -eq 1 -and $store.Bindings[0].SessionId -eq $id) 'Wrong saved binding'
@@ -115,7 +121,14 @@ try {
  [void](waitfor {replies|Where-Object message -like '*claude-e2e: new*'} 'top-level DM starts a separate conversation' 35)
  $latest=Get-Content (Join-Path $data sessions.json) -Raw | ConvertFrom-Json
  assert (@($latest.Bindings|Where-Object {$_.Key.ThreadId -eq 'new-top-level' -and $_.SessionId -ne $id}).Count -eq 1) 'New top-level message reused the imported session'
- 'PASS: unauthorized and shared chat rejected; explicit PC consent; pending messages do not run; exact session resumes in its own DM thread; private metadata not shared.'
+ send '@cc-agent-bot attach' 'ui-dm' 'alice' 'dismiss-attach' '' $true
+ [void](waitfor {attach-badge} 'badge for another request')
+ go ClaudeAttachDismissButton
+ [void](waitfor {!(attach-badge)} 'badge clears on dismissal')
+ send '@cc-agent-bot attach' 'ui-dm' 'alice' 'expire-attach' '' $true ([DateTimeOffset]::UtcNow.AddMinutes(-10).AddSeconds(8).ToUnixTimeMilliseconds())
+ [void](waitfor {attach-badge} 'badge for soon-to-expire request' 5)
+ [void](waitfor {!(attach-badge)} 'badge clears on expiry' 15)
+ 'PASS: mention command and pending badge; approval, dismissal, and expiry; unauthorized and shared chat rejected; explicit PC consent; exact session resumes in its own DM thread; private metadata not shared.'
 }
 catch { if($hw) { shot 'failure.png' }; throw }
 finally {

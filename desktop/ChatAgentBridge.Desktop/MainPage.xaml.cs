@@ -199,6 +199,7 @@ public sealed partial class MainPage : Page
         RefreshConnectionScopeLabels(culture);
         RefreshAutoConnectSelectionBox();
         RefreshPortableUpdateBadge();
+        _refreshPendingChatBadge?.Invoke();
         if (!ViewModel.IsOnboardingActive) ScheduleDeferredLanguageRefresh();
     }
 

@@ -113,6 +113,8 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="ApprovalPending" xml:space="preserve"><value>Awaiting approval</value></data>
   <data name="NavChatPendingBadge" xml:space="preserve"><value>{0} awaiting approval</value></data>
+  <data name="NavChatPendingAttach" xml:space="preserve"><value>Claude Code connection request pending</value></data>
+  <data name="NavChatPendingAccessibility" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="ApprovalRunning" xml:space="preserve"><value>Running</value></data>
   <data name="ApprovalCompleted" xml:space="preserve"><value>Completed</value></data>
   <data name="ApprovalFailed" xml:space="preserve"><value>Failed ({0})</value></data>
