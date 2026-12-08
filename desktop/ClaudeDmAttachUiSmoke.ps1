@@ -3,10 +3,11 @@ param([string]$AppDirectory=(Join-Path $PSScriptRoot 'artifacts/claude-dm-attach
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Security
 $root=Join-Path $env:TEMP ('cab-attach-ui-'+[guid]::NewGuid().ToString('N')); "EVIDENCE=$root"
-$data=Join-Path $root data; $work=Join-Path $root project; $config=Join-Path $root claude
+$data=Join-Path $root data; $defaultWork=Join-Path $root 'default-project'; $trustedParent=Join-Path $root 'trusted-projects'; $work=Join-Path $trustedParent 'child'; $config=Join-Path $root claude
+$trustedRoots=$defaultWork + [Environment]::NewLine + $trustedParent
 $bucket=[regex]::Replace($work,'[^A-Za-z0-9]','-')
 $sessions=Join-Path $config "projects/$bucket"; $registry=Join-Path $config sessions
-New-Item -ItemType Directory -Path $data,$work,$sessions,$registry -Force|Out-Null
+New-Item -ItemType Directory -Path $data,$defaultWork,$work,$sessions,$registry -Force|Out-Null
 $id=[guid]::NewGuid().ToString('D')
 $file=Join-Path $sessions "$id.jsonl"
 @(
@@ -30,7 +31,7 @@ try {
  [void](waitfor {Test-Path $portFile} 'loopback server port' 10)
  $endpoint='http://127.0.0.1:'+(Get-Content $portFile -Raw).Trim()
  $protected='dpapi:'+ [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('offline-ui-fixture'),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser))
- json settings.json @{SchemaVersion=1;WorkspaceRoot=$work;TrustedWorkspaceRoots=$work;AgentProvider='claude';AgentMode='exec';AgentExecutable=$agent;AgentPermissionMode='read-only';AutoConnectProvider='none';ChatApprovalMode='auto';ChatResultMode='auto';RequireApproval=$false;MattermostServerUrl=$endpoint;MattermostChannelId='ui-channel';MattermostToken=$protected;MattermostAllowedUserIds='alice';MattermostAllowDirectMessages=$true}
+ json settings.json @{SchemaVersion=1;WorkspaceRoot=$defaultWork;TrustedWorkspaceRoots=$trustedRoots;AgentProvider='claude';AgentMode='exec';AgentExecutable=$agent;AgentPermissionMode='read-only';AutoConnectProvider='none';ChatApprovalMode='auto';ChatResultMode='auto';RequireApproval=$false;MattermostServerUrl=$endpoint;MattermostChannelId='ui-channel';MattermostToken=$protected;MattermostAllowedUserIds='alice';MattermostAllowDirectMessages=$true}
  json onboarding.json @{SchemaVersion=3;Step=4;Status='completed'}
  json consent.json @{PolicyVersion='2026-10-20.2';AcceptedAtUtc=[DateTimeOffset]::UtcNow.ToString('O')}
  json language.json @{Language='en'}
@@ -94,6 +95,7 @@ try {
      Where-Object {$_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem -and $_.Current.Name -like '*CAB private synthetic title*'}|Select-Object -First 1
  } 'synthetic session choice'
  $choice.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+ [void](waitfor { $folder=el ClaudeAttachSelectedFolder; if($folder -and $folder.Current.Name -like "*$work*"){$folder} } 'trusted child folder shown before confirmation')
  (waitfor {el ClaudeAttachClosed} "original CLI close acknowledgment").GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
  shot 'dm-attach-review.png'
  $liveRegistry=Join-Path $registry "$PID.json"
@@ -108,7 +110,7 @@ try {
  [void](waitfor {!(attach-badge)} 'badge clears on approval')
  not-run
  $store=Get-Content (Join-Path $data sessions.json) -Raw|ConvertFrom-Json
- assert (@($store.Bindings).Count -eq 1 -and $store.Bindings[0].SessionId -eq $id) 'Wrong saved binding'
+ assert (@($store.Bindings).Count -eq 1 -and $store.Bindings[0].SessionId -eq $id -and $store.Bindings[0].WorkspaceRoot -eq $work) 'Wrong saved binding or folder'
  send 'fixture-launch-contract' 'ui-dm' 'alice' 'after-attach' 'attach-root' $true
  [void](waitfor {replies|Where-Object message -like '*claude-e2e: resumed*'} 'same session resumed' 35)
  $contract=Get-Content (Join-Path $work launch-contract.json) -Raw|ConvertFrom-Json
@@ -132,14 +134,14 @@ try {
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'settings-change-attach' '' $true
  [void](waitfor {attach-badge} 'pending attach before settings change')
  $savedSettings=Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json
- $savedSettings.TrustedWorkspaceRoots=$work + [Environment]::NewLine + (Join-Path $work 'additional-test-root')
+ $savedSettings.TrustedWorkspaceRoots=$trustedRoots + [Environment]::NewLine + (Join-Path $work 'additional-test-root')
  json settings.json $savedSettings
  go ClaudeAttachReviewButton
  [void](waitfor { $hint=el ClaudeAttachReviewError; if($hint -and !$hint.Current.IsOffscreen -and $hint.Current.Name -like '*Settings or permissions changed*'){$hint} } 'inline settings-changed reason')
  assert (!(el ClaudeAttachSessionList)) 'Changing trusted roots allowed an old request to open'
  go ClaudeAttachDismissButton
  [void](waitfor {!(attach-badge)} 'invalidated request dismissed')
- $savedSettings.TrustedWorkspaceRoots=$work
+ $savedSettings.TrustedWorkspaceRoots=$trustedRoots
  json settings.json $savedSettings
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'window-close-attach' '' $true
  [void](waitfor {attach-badge} 'pending attach before window close')
@@ -149,7 +151,7 @@ try {
  [void](waitfor {el WindowCloseConfirmation} 'window close confirmation after review was dismissed')
  assert (!(el ClaudeAttachSessionList)) 'Session review is still open on the same window'
  assert (attach-badge) 'Closing the selector unexpectedly accepted or rejected the request'
- 'PASS: mention command, pending badge, approval, dismissal, expiry, inline settings-change reason, title-bar close, unauthorized and shared chat rejected, exact session resumed; private metadata remained local.'
+ 'PASS: trusted child session visible, exact folder and session resumed, default unchanged, pending badge, inline settings-change reason, title-bar close, authorization and private metadata retained.'
 }
 catch { if($hw) { shot 'failure.png' }; throw }
 finally {

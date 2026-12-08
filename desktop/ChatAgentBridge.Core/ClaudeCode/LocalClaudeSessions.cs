@@ -44,6 +44,45 @@ public static class LocalClaudeSessions
             .OfType<LocalClaudeSession>().Take(50).ToArray();
     }
 
+    /// <summary>Returns interactive sessions whose recorded folders are still permitted by CAB.</summary>
+    public static IReadOnlyList<LocalClaudeSession> ListTrusted(BridgeSettings settings, string? configDirectory = null)
+    {
+        var config = configDirectory is null ? ConfigDirectory() : Normalize(configDirectory);
+        var projects = Path.Combine(config, "projects");
+        if (!Directory.Exists(projects)) return [];
+        EnsureRegularDirectory(projects);
+        var roots = ExecutionPolicy.NormalizeTrustedRoots(settings.TrustedWorkspaceRoots)
+            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        if (roots.Length == 0 && !string.IsNullOrWhiteSpace(settings.WorkspaceRoot)) roots = [Normalize(settings.WorkspaceRoot)];
+        var bucketPrefixes = roots.Where(root => Directory.Exists(root) && ExecutionPolicy.IsWorkspaceTrusted(settings, root))
+            .Select(root => BucketName(root)).ToArray();
+        if (bucketPrefixes.Length == 0) return [];
+
+        // Claude's encoded bucket is only a prefilter, never proof of a path or trust.
+        // Inspect the recent candidate headers, not arbitrary folders on the filesystem.
+        var candidates = new List<(FileInfo File, string Bucket)>();
+        var directories = new DirectoryInfo(projects).EnumerateDirectories().Take(MaxEntries);
+        foreach (var bucket in directories)
+        {
+            if (!bucketPrefixes.Any(prefix => bucket.Name.Equals(prefix, PathComparison) ||
+                    bucket.Name.StartsWith(prefix.EndsWith('-') ? prefix : prefix + '-', PathComparison))) continue;
+            if ((bucket.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            foreach (var file in bucket.EnumerateFiles("*.jsonl", SearchOption.TopDirectoryOnly))
+            {
+                if (candidates.Count >= MaxEntries) break;
+                candidates.Add((file, bucket.Name));
+            }
+            if (candidates.Count >= MaxEntries) break;
+        }
+        return candidates.OrderByDescending(candidate => candidate.File.LastWriteTimeUtc).Take(500)
+            .Select(candidate => Guid.TryParseExact(Path.GetFileNameWithoutExtension(candidate.File.Name), "D", out var id)
+                ? ReadSession(candidate.File.FullName, id, config, cwd =>
+                    string.Equals(BucketName(cwd), candidate.Bucket, PathComparison) &&
+                    ExecutionPolicy.IsWorkspaceTrusted(settings, cwd) && Directory.Exists(cwd), interactiveOnly: true)
+                : null)
+            .OfType<LocalClaudeSession>().DistinctBy(session => (session.Id, session.Workspace)).Take(50).ToArray();
+    }
+
     public static LocalClaudeAvailability Check(LocalClaudeSession session)
     {
         var current = ConfigDirectory();
@@ -105,9 +144,11 @@ public static class LocalClaudeSessions
     {
         // Claude stores platform path separators and punctuation as hyphens.
         // Never trust the bucket name alone; different paths can have the same encoding.
-        var bucket = new string(workspace.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
-        return Path.Combine(config, "projects", bucket);
+        return Path.Combine(config, "projects", BucketName(workspace));
     }
+
+    private static string BucketName(string workspace) =>
+        new(workspace.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
 
     private static void EnsureRegularDirectory(string path)
     {
@@ -121,7 +162,11 @@ public static class LocalClaudeSessions
     private static bool IsRegularFile(FileInfo file) => file.Exists &&
         (file.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Device)) == 0;
 
-    private static LocalClaudeSession? ReadSession(string path, Guid id, string workspace, string config)
+    private static LocalClaudeSession? ReadSession(string path, Guid id, string workspace, string config) =>
+        ReadSession(path, id, config, cwd => SamePath(cwd, workspace));
+
+    private static LocalClaudeSession? ReadSession(string path, Guid id, string config,
+        Func<string, bool> isWorkspaceAllowed, bool interactiveOnly = false)
     {
         try
         {
@@ -145,10 +190,12 @@ public static class LocalClaudeSessions
                     if (type == "custom-title" && Field(row, "customTitle") is { } named) title = CleanTitle(named);
                     if (type != "user" || Field(row, "cwd") is not { } cwd) continue;
                     if (row.TryGetProperty("isSidechain", out var sidechain) && sidechain.ValueKind == JsonValueKind.True) continue;
-                    if (!SamePath(cwd, workspace)) return null;
+                    var workspace = Normalize(cwd);
+                    var interactive = Field(row, "entrypoint") == "cli";
+                    if (interactiveOnly && !interactive || !isWorkspaceAllowed(workspace)) return null;
                     return new(id, workspace, config, title ?? ReadPromptLabel(row), new DateTimeOffset(file.LastWriteTimeUtc))
                     {
-                        IsInteractiveTerminal = Field(row, "entrypoint") == "cli"
+                        IsInteractiveTerminal = interactive
                     };
                 }
             }

@@ -40,12 +40,13 @@ public sealed partial class ChatInboxPage
                     ViewModel.LocalClaudeAttachError = DesktopText.Get(errorKey ?? "ClaudeAttachUnavailable");
                 return;
             }
-            var sessions = await Task.Run(() => LocalClaudeSessions.List(current.WorkspaceRoot).Where(s => s.IsInteractiveTerminal).ToArray());
+            var sessions = await Task.Run(() => LocalClaudeSessions.ListTrusted(current).ToArray());
             var requester = string.IsNullOrWhiteSpace(pending.Chat.UserDisplayName) ? pending.Chat.UserId
                 : $"{pending.Chat.UserDisplayName} ({pending.Chat.UserId})";
             if (!ReferenceEquals(ViewModel.LocalClaudeAttach, pending)) return;
             var choices = new ComboBox
             {
+                Header = DesktopText.Get("LocalClaudeListLabel"),
                 PlaceholderText = DesktopText.Get("LocalClaudeListPlaceholder"),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 MaxDropDownHeight = 240,
@@ -60,6 +61,16 @@ public sealed partial class ChatInboxPage
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
             AutomationProperties.SetAutomationId(choices, "ClaudeAttachSessionList");
+            var selectedFolderLabel = new TextBlock
+            {
+                Text = DesktopText.Get("ClaudeAttachSelectedFolder"),
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+            };
+            var selectedFolder = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            AutomationProperties.SetAutomationId(selectedFolder, "ClaudeAttachSelectedFolder");
+            var selectedFolderPanel = new StackPanel { Spacing = 4, Visibility = Visibility.Collapsed };
+            selectedFolderPanel.Children.Add(selectedFolderLabel);
+            selectedFolderPanel.Children.Add(selectedFolder);
             var closed = new CheckBox
             {
                 Content = new TextBlock { Text = DesktopText.Get("LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
@@ -76,6 +87,7 @@ public sealed partial class ChatInboxPage
                 TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
             body.Children.Add(choices);
+            body.Children.Add(selectedFolderPanel);
             body.Children.Add(closed);
             body.Children.Add(error);
             var dialog = new ContentDialog
@@ -87,7 +99,16 @@ public sealed partial class ChatInboxPage
             };
             AutomationProperties.SetAutomationId(dialog, "ClaudeAttachReview");
             void Refresh() => dialog.IsPrimaryButtonEnabled = choices.SelectedIndex >= 0 && closed.IsChecked == true;
-            choices.SelectionChanged += (_, _) => { closed.IsChecked = false; Refresh(); };
+            choices.SelectionChanged += (_, _) =>
+            {
+                var index = choices.SelectedIndex;
+                selectedFolder.Text = index >= 0 ? sessions[index].Workspace : "";
+                selectedFolderPanel.Visibility = index >= 0 ? Visibility.Visible : Visibility.Collapsed;
+                AutomationProperties.SetName(selectedFolder,
+                    DesktopText.Get("ClaudeAttachSelectedFolderAccessible", selectedFolder.Text));
+                closed.IsChecked = false;
+                Refresh();
+            };
             closed.Checked += (_, _) => Refresh();
             closed.Unchecked += (_, _) => Refresh();
             TaskCompletionSource? activeApproval = null;

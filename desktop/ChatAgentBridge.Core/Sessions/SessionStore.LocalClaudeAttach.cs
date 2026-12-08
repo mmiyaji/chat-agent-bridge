@@ -20,15 +20,15 @@ public sealed partial class SessionStore
         CancellationToken cancellationToken = default)
     {
         if (!session.IsInteractiveTerminal || !CanUseLocalClaudeChat(key, settings) || !Directory.Exists(session.Workspace) ||
-            !ExecutionPolicy.IsWorkspaceTrusted(settings, session.Workspace) ||
-            !LocalClaudeSessions.SamePath(settings.WorkspaceRoot, session.Workspace))
+            !ExecutionPolicy.IsWorkspaceTrusted(settings, session.Workspace))
             return Task.FromResult(false);
         var executable = SessionAgentRunner.NormalizeExecutableIdentity(
             AgentProfile.ResolveEffectiveExecutable(settings), session.Workspace);
         return WithSessionLockAsync(key, async token =>
         {
             using var workspaceLease = await AgentWorkspaceGate.AcquireAsync(session.Workspace, token).ConfigureAwait(false);
-            if (DateTimeOffset.UtcNow >= expiresAt || check(session) != LocalClaudeAvailability.Ready)
+            if (DateTimeOffset.UtcNow >= expiresAt || !ExecutionPolicy.IsWorkspaceTrusted(settings, session.Workspace) ||
+                check(session) != LocalClaudeAvailability.Ready)
                 return false;
             await _gate.WaitAsync(token).ConfigureAwait(false);
             try

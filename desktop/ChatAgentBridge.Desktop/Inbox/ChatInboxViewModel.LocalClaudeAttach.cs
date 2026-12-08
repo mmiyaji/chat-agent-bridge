@@ -111,8 +111,9 @@ public sealed partial class ChatInboxViewModel
         if (CurrentBlocker() is { } late) return (null, late);
         if (!CanHandleControl(pending.Transport, pending.Received, pending.Chat, current) ||
             !SessionStore.CanUseLocalClaudeChat(pending.Key, current)) return (null, "ClaudeAttachReviewSettingsChanged");
-        return ExecutionPolicy.IsWorkspaceTrusted(current, current.WorkspaceRoot)
-            ? (current, null) : (null, "ClaudeAttachReviewWorkspace");
+        if (string.IsNullOrWhiteSpace(current.TrustedWorkspaceRoots) &&
+            !ExecutionPolicy.IsWorkspaceTrusted(current, current.WorkspaceRoot)) return (null, "ClaudeAttachReviewWorkspace");
+        return (current, null);
     }
 
     internal async Task<bool> ApproveLocalClaudeAttachAsync(LocalClaudeAttachRequest pending, LocalClaudeSession session)

@@ -1196,11 +1196,13 @@
   <data name="ClaudeAttachQueued" xml:space="preserve"><value>PCのCABで接続するClaude Codeセッションを選んでください。依頼は10分で失効します。接続後は、このスレッド内で返信してください。</value></data>
   <data name="ClaudeAttachConnected" xml:space="preserve"><value>接続しました。このスレッドに返信するとClaude Codeの会話を続けられます。</value></data>
   <data name="ClaudeAttachConnectedLocally" xml:space="preserve"><value>セッションは接続しましたが、DMに確認を送れませんでした。</value></data>
-  <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermostユーザー：{0}&#10;DM：{1}&#10;作業フォルダー：{2}&#10;&#10;過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
+  <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermostユーザー：{0}&#10;DM：{1}&#10;初期作業フォルダー：{2}&#10;候補はこのフォルダーに限定されません。信頼済みフォルダーとその配下の対話型セッションを表示します。&#10;&#10;過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
   <data name="ClaudeAttachDeclined" xml:space="preserve"><value>PC側で依頼を却下しました。セッションは接続していません。</value></data>
   <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>!cab attach はスレッドへの返信ではなく、1対1のMattermost DMに新しいメッセージとして送ってください。</value></data>
   <data name="ClaudeAttachExpired" xml:space="preserve"><value>この依頼は古すぎます。DMに新しい !cab attach を送ってください。</value></data>
-  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>この作業フォルダーには、対話型のClaude Code CLIで始めたセッションがありません。</value></data>
+  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>信頼済みフォルダーとその配下に、対話型のClaude Code CLIで始めたセッションが見つかりませんでした。</value></data>
+  <data name="ClaudeAttachSelectedFolder" xml:space="preserve"><value>選択したセッションの作業フォルダー</value></data>
+  <data name="ClaudeAttachSelectedFolderAccessible" xml:space="preserve"><value>選択したセッションの作業フォルダー：{0}</value></data>
   <data name="ClaudeAttachTitle" xml:space="preserve"><value>Claude Codeの接続依頼</value></data>
   <data name="ClaudeAttachApprove" xml:space="preserve"><value>このDMに接続</value></data>
   <data name="ClaudeAttachNotification" xml:space="preserve"><value>CABを開き、接続先とセッションを確認してください。まだ実行していません。</value></data>

@@ -76,7 +76,56 @@ public sealed class LocalClaudeChatAttachTests : IDisposable
         Assert.True(Assert.Single(await store.ListAsync()).HasLocalClaudeProvenance());
     }
 
-    private sealed class Runner(Guid sessionId) : IAgentRunner
+    [Fact]
+    public async Task TrustedChildWorkspaceDoesNotChangeDefaultsAndRevocationStopsResume()
+    {
+        var initial = Directory.CreateDirectory(Path.Combine(_path, "initial")).FullName;
+        var parent = Directory.CreateDirectory(Path.Combine(_path, "projects")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(parent, "child")).FullName;
+        var settings = Settings with { WorkspaceRoot = initial, TrustedWorkspaceRoots = parent };
+        var session = Session with { Workspace = target };
+        var store = new SessionStore(_path);
+        var future = DateTimeOffset.UtcNow.AddMinutes(10);
+        Assert.True(await store.TryAttachLocalClaudeAsync(Key(), settings, session, future, _ => LocalClaudeAvailability.Ready));
+        Assert.Equal(target, Assert.Single(await store.ListAsync()).WorkspaceRoot);
+        Assert.Equal(target, (await store.ApplyWorkspaceAsync(Key(), settings)).WorkspaceRoot);
+        Assert.Equal(initial, (await store.ApplyWorkspaceAsync(Key("other"), settings)).WorkspaceRoot);
+        var fake = new Runner(session.Id, target);
+        var runner = new SessionAgentRunner(store, fake);
+        Assert.True((await runner.RunAsync(Key(), settings, "hi")).Success);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.RunAsync(Key(), settings with { TrustedWorkspaceRoots = initial }, "hi"));
+        Assert.Equal(1, fake.Runs);
+    }
+
+    [Fact]
+    public void TrustedDiscoveryChecksRecordedFolderAndNativeEntryPoint()
+    {
+        var initial = Directory.CreateDirectory(Path.Combine(_path, "initial")).FullName;
+        var parent = Directory.CreateDirectory(Path.Combine(_path, "projects")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(parent, "child")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(_path, "projects-other")).FullName;
+        var colliding = Directory.CreateDirectory(Path.Combine(_path, "projects-child")).FullName;
+        var config = Directory.CreateDirectory(Path.Combine(_path, "config")).FullName;
+        var settings = Settings with { WorkspaceRoot = initial, TrustedWorkspaceRoots = string.Join(Environment.NewLine, initial, parent) };
+        Guid Seed(string bucketPath, string recordedPath, string entrypoint)
+        {
+            var id = Guid.NewGuid();
+            var bucket = new string(bucketPath.Select(character => char.IsAsciiLetterOrDigit(character) ? character : '-').ToArray());
+            var directory = Directory.CreateDirectory(Path.Combine(config, "projects", bucket));
+            File.WriteAllText(Path.Combine(directory.FullName, $"{id:D}.jsonl"), System.Text.Json.JsonSerializer.Serialize(new
+            { type = "user", sessionId = id, cwd = recordedPath, entrypoint, message = new { content = "synthetic" } }) + "\n");
+            return id;
+        }
+        var expected = Seed(target, target, "cli");
+        var expectedInitial = Seed(initial, initial, "cli");
+        Seed(target, target, "sdk-cli");
+        Seed(target, colliding, "cli");
+        Seed(target, other, "cli");
+        Seed(other, other, "cli");
+        Assert.Equal(new[] { expected, expectedInitial }.Order(), LocalClaudeSessions.ListTrusted(settings, config).Select(item => item.Id).Order());
+    }
+
+    private sealed class Runner(Guid sessionId, string? expectedWorkspace = null) : IAgentRunner
     {
         internal int Runs { get; private set; }
         public Task<AgentRunResult> RunAsync(BridgeSettings settings, string prompt, CancellationToken cancellationToken = default)
@@ -87,6 +136,7 @@ public sealed class LocalClaudeChatAttachTests : IDisposable
             Runs++;
             Assert.Equal(sessionId, options.LocalClaudeResume?.Id);
             Assert.Equal("read-only", settings.AgentPermissionMode);
+            if (expectedWorkspace is not null) Assert.Equal(expectedWorkspace, settings.WorkspaceRoot);
             Assert.Equal("hi", prompt);
             return Task.FromResult(new AgentRunResult(true, 0, "", "")
             {
