@@ -40,7 +40,14 @@ internal static class LocalClaudeSessionPicker
             var title = session.Title ?? DesktopText.Get("LocalClaudeUntitled");
             var metadata = DesktopText.Get("LocalClaudeSessionMetadata", session.LastUpdated.ToLocalTime().ToString("g"),
                 session.Id.ToString("D")[..8]);
-            var titleLine = new TextBlock { Text = title, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis };
+            var titleLine = new TextBlock
+            {
+                Text = title,
+                // Stretch centers a capped element when the row is wider than MaxWidth.
+                HorizontalAlignment = HorizontalAlignment.Left,
+                MaxWidth = 420,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
             var row = new ComboBoxItem
             {
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
