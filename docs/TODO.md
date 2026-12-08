@@ -1,6 +1,6 @@
 # TODO
 
-- [ ] CLI既存セッションの対応候補を検証。Copilot・Gemini・Antigravity・Kiro・OpenCodeは、同一会話の排他制御と信頼済み作業先の照合が確認できるまで追加しない。[検証結果](local-cli-attachment-validation.ja.md)。
+- [ ] CLI既存セッションの対応候補を検証。元の会話と同じIDを優先し、コピーには切り替えない。Copilot・Gemini・Antigravity・Kiro・Qwen Code・OpenCodeは、排他制御と信頼済み作業先の照合が確認できるまで追加しない。[検証結果](local-cli-attachment-validation.ja.md)。
 
 - [ ] 旧1.2.0候補は公開中止。Codex CLIとClaude Code CLI、Mattermost・Slack・Discordの1対1 DMに対応する別ブランチで検証。旧Store下書きは未提出のまま保留。審査・push・サイト公開を行わない。
 
