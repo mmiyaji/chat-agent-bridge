@@ -40,18 +40,7 @@ public sealed partial class MainPage
                     path
                 }
             };
-            var choices = new ComboBox
-            {
-                Header = DesktopText.Get("LocalClaudeListLabel"),
-                PlaceholderText = DesktopText.Get("LocalClaudeListPlaceholder"),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                MaxDropDownHeight = 240,
-                IsEnabled = sessions.Count > 0
-            };
-            foreach (var session in sessions)
-                choices.Items.Add(CreateLocalClaudeChoice(session));
-            AutomationProperties.SetAutomationId(choices, "LocalClaudeSessionList");
+            var choices = LocalClaudeSessionPicker.Create(sessions, "LocalClaudeSessionList");
 
             var warning = new InfoBar
             {
@@ -150,29 +139,6 @@ public sealed partial class MainPage
                 }.ShowAsync();
         }
         finally { _localClaudePickerOpen = false; }
-    }
-
-    private static ComboBoxItem CreateLocalClaudeChoice(LocalClaudeSession session)
-    {
-        var title = session.Title ?? DesktopText.Get("LocalClaudeUntitled");
-        var metadata = DesktopText.Get("LocalClaudeSessionMetadata", session.LastUpdated.ToLocalTime().ToString("g"), session.Id.ToString("D")[..8]);
-        var titleLine = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
-        var item = new ComboBoxItem
-        {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = new StackPanel
-            {
-                Spacing = 2,
-                Children =
-                {
-                    titleLine,
-                    new TextBlock { Text = metadata, FontSize = 12, TextWrapping = TextWrapping.Wrap }
-                }
-            }
-        };
-        ToolTipService.SetToolTip(titleLine, title);
-        AutomationProperties.SetName(item, $"{title}. {metadata}");
-        return item;
     }
 
     private void ClearLocalClaudeSession_Click(object sender, RoutedEventArgs args)

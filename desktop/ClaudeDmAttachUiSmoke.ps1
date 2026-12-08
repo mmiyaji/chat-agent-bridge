@@ -10,6 +10,12 @@ $sessions=Join-Path $config "projects/$bucket"; $registry=Join-Path $config sess
 New-Item -ItemType Directory -Path $data,$defaultWork,$work,$sessions,$registry -Force|Out-Null
 $id=[guid]::NewGuid().ToString('D')
 $file=Join-Path $sessions "$id.jsonl"
+$manualId=[guid]::NewGuid().ToString('D')
+$manualBucket=[regex]::Replace($defaultWork,'[^A-Za-z0-9]','-')
+$manualSessions=Join-Path $config "projects/$manualBucket"
+New-Item -ItemType Directory -Path $manualSessions -Force|Out-Null
+(@{type='user';sessionId=$manualId;cwd=$defaultWork;entrypoint='cli';isSidechain=$false;message=@{content='CAB manual synthetic title to compare the shared picker'}}|ConvertTo-Json -Compress) |
+ Set-Content -Encoding utf8NoBOM -LiteralPath (Join-Path $manualSessions "$manualId.jsonl")
 @(
  (@{type='custom-title';sessionId=$id;customTitle='CAB private synthetic title'}|ConvertTo-Json -Compress)
  (@{type='user';sessionId=$id;cwd=$work;entrypoint='cli';isSidechain=$false;message=@{content='CAB private synthetic prior turn'}}|ConvertTo-Json -Compress)
@@ -36,8 +42,10 @@ try {
  json consent.json @{PolicyVersion='2026-10-20.2';AcceptedAtUtc=[DateTimeOffset]::UtcNow.ToString('O')}
  json language.json @{Language='en'}
  json appearance.json @{Theme='light'}
+ json tips.json @{Seen=@('chat-connect')}
  json background.json @{CloseBehavior='AskEveryTime'}
  json portable-update.json @{SchemaVersion=1;AutomaticChecksEnabled=$false}
+ json update-notice.json @{SchemaVersion=1;LastObservedVersion='1.2.0';DismissedVersion='1.2.0'}
  $s=[Diagnostics.ProcessStartInfo]::new($exe)
  $s.WorkingDirectory=$root
  $s.ArgumentList.Add('--data-dir');$s.ArgumentList.Add($data)
@@ -63,6 +71,21 @@ try {
  function assert($check,$message){if(!$check){throw $message}}
  function attach-badge { $chat=el NavChat; $chat -and $chat.Current.Name -like '*Claude Code connection request pending*' }
  function not-run { assert (!(Test-Path (Join-Path $data 'history.json')) -or !(Select-String -Quiet -Path (Join-Path $data 'history.json') -Pattern '"startedAt"')) 'A request ran before local approval' }
+ go NavWorkbench; go OpenLocalClaudeSession
+ $manualCombo=waitfor {el LocalClaudeSessionList} 'manual session picker'
+ $manualExpand=$manualCombo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+ $manualExpand.Expand()
+ [void](waitfor {
+   $tree=[Windows.Automation.AutomationElement]::FromHandle($hw)
+   $tree.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) |
+     Where-Object {$_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem -and $_.Current.Name -like "CAB manual synthetic title to compare the shared picker.*$($manualId.Substring(0,8))*"} | Select-Object -First 1
+ } 'manual session title and metadata')
+ shot 'manual-claude-picker.png'
+ $manualExpand.Collapse()
+ $manualDialog=el LocalClaudePicker
+ $closeId=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'CloseButton')
+ $manualClose=$manualDialog.FindFirst([Windows.Automation.TreeScope]::Descendants,$closeId)
+ $manualClose.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
  go NavChat;go ConnectMattermost
  [void](waitfor {(Invoke-RestMethod "$endpoint/test/results").connections -eq 1} 'connected')
  send 'attach' 'ui-channel' 'alice' 'not-dm'
@@ -82,6 +105,10 @@ try {
  [void](waitfor {attach-badge} 'Chat badge visible from another page')
  shot 'dm-attach-pending-badge.png'
  go NavChat
+ $notice=waitfor {el ClaudeAttachNotice} 'attach request banner'
+ $reviewButton=waitfor {el ClaudeAttachReviewButton} 'review action for spacing check'
+ assert (($notice.Current.BoundingRectangle.Bottom - $reviewButton.Current.BoundingRectangle.Bottom) -ge 8) 'Attach actions have insufficient bottom space'
+ shot 'dm-attach-notice.png'
  send 'do not run before approval' 'ui-dm' 'alice' 'hold' 'attach-root' $true
  [void](waitfor {replies|Where-Object message -like '*Nothing has run*'} 'pending chat gated')
  not-run
@@ -94,6 +121,7 @@ try {
    $tree.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) |
      Where-Object {$_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem -and $_.Current.Name -like '*CAB private synthetic title*'}|Select-Object -First 1
  } 'synthetic session choice'
+ shot 'dm-attach-picker.png'
  $choice.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
  [void](waitfor { $folder=el ClaudeAttachSelectedFolder; if($folder -and $folder.Current.Name -like "*$work*"){$folder} } 'trusted child folder shown before confirmation')
  (waitfor {el ClaudeAttachClosed} "original CLI close acknowledgment").GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()

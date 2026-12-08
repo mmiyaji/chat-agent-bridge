@@ -44,23 +44,7 @@ public sealed partial class ChatInboxPage
             var requester = string.IsNullOrWhiteSpace(pending.Chat.UserDisplayName) ? pending.Chat.UserId
                 : $"{pending.Chat.UserDisplayName} ({pending.Chat.UserId})";
             if (!ReferenceEquals(ViewModel.LocalClaudeAttach, pending)) return;
-            var choices = new ComboBox
-            {
-                Header = DesktopText.Get("LocalClaudeListLabel"),
-                PlaceholderText = DesktopText.Get("LocalClaudeListPlaceholder"),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                MaxDropDownHeight = 240,
-                IsEnabled = sessions.Length != 0
-            };
-            foreach (var session in sessions)
-                choices.Items.Add(new TextBlock
-                {
-                    Text = (session.Title ?? DesktopText.Get("LocalClaudeUntitled")) + " · " +
-                        DesktopText.Get("LocalClaudeSessionMetadata", session.LastUpdated.ToLocalTime().ToString("g"),
-                            session.Id.ToString("D")[..8]),
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
-            AutomationProperties.SetAutomationId(choices, "ClaudeAttachSessionList");
+            var choices = LocalClaudeSessionPicker.Create(sessions, "ClaudeAttachSessionList");
             var selectedFolderLabel = new TextBlock
             {
                 Text = DesktopText.Get("ClaudeAttachSelectedFolder"),
