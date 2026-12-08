@@ -233,15 +233,12 @@ Recurring requests follow the current approval settings and run while the app is
 
 You can also inspect live output and stop a request on the PC.
 
-### Continue a saved Claude Code session locally
+### Continue a Claude Code CLI conversation (1.2.0)
 
-In the workbench, choose **Open a Claude Code session**. Close the original CLI, then pick a conversation saved in the working folder shown above the list. Each entry shows its last update and a short session ID. Selecting it does not run the agent or connect to a chat service. **Run** resumes the same session ID.
+- **Resume on your PC:** In **Run manually**, choose **Open a Claude Code session** and pick a conversation in the displayed working folder. Close the original CLI before you select **Run**. Use **Change folder** to look in another location. This does not connect the session to chat.
+- **Continue in a Mattermost DM:** An allowed user sends `@bot-name attach` or `!cab attach` as a new message in a one-to-one DM with the bot. In CAB on the PC, go to **Chat → Review request**, choose a conversation in a trusted folder and approve. Reply in the same thread.
 
-If the session was started elsewhere, select **Change folder** in the session picker. Choose the exact project folder on this PC, then review and save the change in CAB. Saving adds the folder to the trusted scope if needed; opening or canceling the picker changes no permissions. If the current folder is outside the trusted scope, the workbench blocks listing and running. Use **Open trusted folder settings** and **Add current working folder**, then review and save.
-
-To connect from chat, an allowed Mattermost user sends `!cab attach` as a new message in a one-to-one DM with CAB. Open the notification on the PC, review the sender and destination, select a session started in an interactive Claude Code terminal from the current trusted folder, and confirm after closing the source CLI. Then reply **inside the same thread**. Requests expire after ten minutes and are not restored after a restart. No transcript is posted, but later answers may refer to it. Existing execution and sharing settings still apply. Slack, Discord, group DMs, and channels are not supported for this flow.
-
-Opening the same session twice can split the history even if the source terminal is idle. Close it first: CAB cannot detect every running process. Continuation uses CAB’s saved execution permissions, just like a new manual run.
+See the [Mattermost guide](docs/mattermost-setup.md#continue-an-existing-claude-code-cli-session-in-a-dm-120) for the approval steps and what to check if a session does not appear.
 
 ## History and usage
 
