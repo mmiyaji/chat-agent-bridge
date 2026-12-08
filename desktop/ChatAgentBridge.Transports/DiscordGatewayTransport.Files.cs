@@ -91,7 +91,8 @@ public sealed partial class DiscordGatewayTransport
         for (int attempt = 0; ; attempt++)
         {
             using var form = new MultipartFormDataContent();
-            form.Add(new StringContent("{\"allowed_mentions\":{\"parse\":[],\"users\":[],\"roles\":[],\"replied_user\":false}}"), "payload_json");
+            form.Add(new StringContent(JsonSerializer.Serialize(CreateMessageMetadata(request), TransportHttp.JsonOptions)),
+                "payload_json");
             for (int index = 0; index < files.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -101,7 +102,7 @@ public sealed partial class DiscordGatewayTransport
                 form.Add(part, $"files[{index}]", file.FileName);
             }
             using var message = new HttpRequestMessage(HttpMethod.Post,
-                new Uri(_apiBase, $"channels/{Uri.EscapeDataString(request.ThreadId)}/messages")) { Content = form };
+                new Uri(_apiBase, $"channels/{Uri.EscapeDataString(MessageChannelId(request))}/messages")) { Content = form };
             DiscordHttp.ConfigureRequest(message);
             message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bot", _token);
             try
@@ -120,7 +121,7 @@ public sealed partial class DiscordGatewayTransport
     private async Task<DiscordIncomingMessage> ReadOriginalMessageAsync(ChatRequest request, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        string channelId = request.SourceChannelId ?? request.ThreadId;
+        string channelId = request.SourceChannelId ?? MessageChannelId(request);
         if (channelId != request.ChannelId && channelId != request.ThreadId)
             throw new InvalidOperationException("Discord attachment source channel did not match the request scope.");
         if (request.GuildId is not null)

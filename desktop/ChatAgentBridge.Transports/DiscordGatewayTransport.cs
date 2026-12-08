@@ -53,6 +53,7 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
     private readonly Dictionary<string, string> _createdThreads = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LinkedListNode<ThreadParentCacheEntry>> _threadParentCache = new(StringComparer.Ordinal);
     private readonly LinkedList<ThreadParentCacheEntry> _threadParentLru = new();
+    private readonly Dictionary<string, DateTimeOffset> _verifiedDmChannels = new(StringComparer.Ordinal);
     private readonly object _progressOwner = new();
     private BridgeSettings? _liveSettings;
     private DiscordAllowedIds _allowedIds = DiscordAllowedIds.Empty;
@@ -117,6 +118,7 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
         if (string.IsNullOrWhiteSpace(settings.DiscordBotToken))
             throw new DiscordConfigurationException("missing_configuration");
         _token = settings.DiscordBotToken.Trim();
+        lock (_stateLock) _verifiedDmChannels.Clear();
         Interlocked.Increment(ref _progressGeneration);
         _activeOnRequest = onRequest;
         _runLifetime?.Cancel();
@@ -418,15 +420,36 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
         }
         bool inThread = !string.IsNullOrWhiteSpace(parsed.ParentChannelId);
         string parentChannel = inThread ? parsed.ParentChannelId! : parsed.ChannelId;
-        string threadId = inThread ? parsed.ChannelId : parsed.ChannelId;
-        bool explicitStart = HasTrigger(parsed.Text) || HasBotMention(parsed.Text, _botUserId);
+        string threadId = parsed.ChannelId;
+        bool mentionAttach = IsLeadingAttachMention(parsed.Text, _botUserId);
+        bool commandAttach = ChatControlCommand.Parse(parsed.Text).Kind == ChatControlCommandKind.Attach;
+        bool explicitStart = HasTrigger(parsed.Text) || HasBotMention(parsed.Text, _botUserId) || commandAttach;
         bool isDirectMessage = parsed.GuildId is null;
+        bool verifyDm = isDirectMessage && !inThread && (mentionAttach || commandAttach || parsed.MessageType == 19);
+        bool verifiedDm = verifyDm && await IsVerifiedOneToOneDmAsync(parsed.ChannelId, ct).ConfigureAwait(false);
+        bool isAttachRoot = verifiedDm && parsed.MessageType == 0 && IsSnowflake(parsed.MessageId) &&
+            !data.TryGetProperty("message_reference", out _) && (mentionAttach || commandAttach);
+
+        // An attach outside a verified DM root must not create a guild thread or become an agent prompt.
+        if ((mentionAttach || commandAttach) && !isAttachRoot) return;
         if (!explicitStart && !inThread && !isDirectMessage) return;
         if (!userAllowed && !explicitStart && !isDirectMessage) return;
+        if (isAttachRoot)
+            threadId = parsed.MessageId;
+        else if (verifiedDm && parsed.MessageType == 19)
+        {
+            var (root, blocked) = await ResolveScopedDmReplyAsync(data, parsed, sessions, ct).ConfigureAwait(false);
+            if (blocked) return;
+            if (root is not null) threadId = root;
+        }
+
         var request = new ChatRequest("discord", parentChannel, threadId, parsed.UserId,
-            CleanPrompt(parsed.Text, _botUserId), parsed.MessageId)
+            isAttachRoot ? "!cab attach" : CleanPrompt(parsed.Text, _botUserId), parsed.MessageId)
         {
             GuildId = parsed.GuildId,
+            IsDirectMessage = verifiedDm,
+            ProviderCreatedAt = data.TryGetProperty("timestamp", out var timestamp) && timestamp.ValueKind == JsonValueKind.String &&
+                timestamp.TryGetDateTimeOffset(out var createdAt) ? createdAt : null,
             SourceChannelId = parsed.ChannelId,
             IncomingFiles = parsed.Files,
             IncomingFilesError = parsed.FilesError,
@@ -465,9 +488,101 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
             request = request with { ThreadId = created.Id };
         }
 
-        continuations.Remember(ChatSessionScope.Create("discord", request.ChannelId, request.ThreadId, request.UserId));
+        // A request alone must never count as a continuation before local approval persists a binding.
+        if (!isAttachRoot)
+            continuations.Remember(ChatSessionScope.Create("discord", request.ChannelId, request.ThreadId, request.UserId));
         await onRequest(request, ct).ConfigureAwait(false);
         RememberSeenMessage(request.MessageId);
+    }
+
+    private async Task<bool> IsVerifiedOneToOneDmAsync(string channelId, CancellationToken ct)
+    {
+        if (!IsSnowflake(channelId)) return false;
+        lock (_stateLock)
+        {
+            if (_verifiedDmChannels.TryGetValue(channelId, out var expiry) && expiry > DateTimeOffset.UtcNow)
+                return true;
+            _verifiedDmChannels.Remove(channelId);
+        }
+        try
+        {
+            var channel = await SendApiAsync<DiscordChannelInfo>(HttpMethod.Get, $"channels/{Escape(channelId)}", null, ct)
+                .ConfigureAwait(false);
+            if (channel.Id != channelId || channel.Type != 1 || channel.GuildId is not null || channel.ParentId is not null)
+                return false;
+            lock (_stateLock)
+            {
+                if (_verifiedDmChannels.Count >= 2000)
+                    _verifiedDmChannels.Remove(_verifiedDmChannels.Keys.First());
+                _verifiedDmChannels[channelId] = DateTimeOffset.UtcNow.AddMinutes(5);
+            }
+            return true;
+        }
+        catch (InvalidOperationException ex) when (ex is not DiscordConfigurationException && !IsTransient(ex, ct))
+        {
+            return false;
+        }
+    }
+
+    private async Task<(string? Root, bool Blocked)> ResolveScopedDmReplyAsync(
+        JsonElement data, ParsedMessage message, SessionStore sessions, CancellationToken ct)
+    {
+        // Discord DMs do not have threads. Only a real Discord reply can address one of our
+        // message-root session scopes; ordinary top-level DMs must stay on the existing route.
+        if (!TryReadDmReplyReference(data, message.ChannelId, out var reference) || reference == message.MessageId)
+            return (null, true);
+        if (!data.TryGetProperty("referenced_message", out var referenced))
+        {
+            try
+            {
+                referenced = await SendApiAsync<JsonElement>(HttpMethod.Get,
+                    $"channels/{Escape(message.ChannelId)}/messages/{Escape(reference)}", null, ct).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex) when (ex is not DiscordConfigurationException && !IsTransient(ex, ct))
+            {
+                return (null, true);
+            }
+        }
+        if (referenced.ValueKind != JsonValueKind.Object || ReadString(referenced, "id") != reference ||
+            ReadString(referenced, "channel_id") != message.ChannelId || ReadString(referenced, "guild_id") is not null ||
+            ReadString(referenced, "webhook_id") is not null ||
+            !referenced.TryGetProperty("author", out var author) || !TryReadString(author, "id", out var authorId) ||
+            !TryReadInt(referenced, "type", out var kind))
+            return (null, true);
+
+        string root;
+        bool requiresBinding;
+        if (authorId == message.UserId && kind == 0 && !referenced.TryGetProperty("message_reference", out _))
+        {
+            // A real saved binding still identifies the root if the requester later edits the command.
+            root = reference;
+            string? text = ReadString(referenced, "content");
+            requiresBinding = ChatControlCommand.Parse(text).Kind == ChatControlCommandKind.Attach ||
+                IsLeadingAttachMention(text, _botUserId);
+        }
+        else if (authorId == _botUserId)
+        {
+            if (kind != 19) return (null, false); // Legacy CAB reply, with no logical root.
+            if (!TryReadDmReplyReference(referenced, message.ChannelId, out root) ||
+                root == reference || root == message.MessageId)
+                return (null, true);
+            requiresBinding = true;
+        }
+        else if (authorId == message.UserId) return (null, false); // Legacy reply to another human reply.
+        else return (null, true);
+
+        var key = ChatSessionScope.Create("discord", message.ChannelId, root, message.UserId);
+        return await sessions.FindAsync(key, ct).ConfigureAwait(false) is not null
+            ? (root, false) : (null, requiresBinding);
+    }
+
+    private static bool TryReadDmReplyReference(JsonElement message, string channelId, out string messageId)
+    {
+        messageId = "";
+        return message.TryGetProperty("message_reference", out var reference) && reference.ValueKind == JsonValueKind.Object &&
+            (!reference.TryGetProperty("type", out var kind) || kind.ValueKind == JsonValueKind.Number && kind.TryGetInt32(out int type) && type == 0) &&
+            ReadString(reference, "channel_id") == channelId && ReadString(reference, "guild_id") is null &&
+            TryReadString(reference, "message_id", out messageId) && IsSnowflake(messageId);
     }
 
     private async Task<string?> ResolveThreadParentAsync(string channelId, CancellationToken ct)
@@ -543,14 +658,14 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
     {
         ValidateRequest(request);
         foreach (string chunk in SplitMessage(text, 2000))
-            await SendMessageAsync(request.ChannelId, request.ThreadId, chunk, null, cancellationToken).ConfigureAwait(false);
+            await SendMessageAsync(request, chunk, null, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ChatProgressMessage> PostProgressAsync(ChatRequest request, string text, CancellationToken cancellationToken)
     {
         ValidateRequest(request);
         string nonce = CreateNonce();
-        var response = await SendMessageAsync(request.ChannelId, request.ThreadId, LimitMessage(text),
+        var response = await SendMessageAsync(request, LimitMessage(text),
             StopComponents(nonce), cancellationToken).ConfigureAwait(false);
         var handle = new ChatProgressMessage("discord", request.ChannelId, request.ThreadId, request.UserId,
             response.Id ?? throw new InvalidOperationException("Discord did not return the progress message ID."), _progressOwner, Volatile.Read(ref _progressGeneration));
@@ -567,33 +682,34 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
         string? nonce = FindProgressNonce(message);
         if (nonce is not null) RenewProgressStop(message);
         object components = nonce is null ? Array.Empty<object>() : StopComponents(nonce);
-        await EditMessageAsync(message.ThreadId, message.MessageId, LimitMessage(text), components, cancellationToken).ConfigureAwait(false);
+        await EditMessageAsync(MessageChannelId(request), message.MessageId, LimitMessage(text), components, cancellationToken).ConfigureAwait(false);
     }
 
     public void CompleteProgress(ChatProgressMessage message)
     {
         if (message is null || !ReferenceEquals(message.Owner, _progressOwner)) return;
-        string? nonce = null;
-        lock (_actionLock)
-        {
-            foreach (var item in _progress)
-                if (item.Value.Handle == message) { nonce = item.Key; break; }
-            if (nonce is not null) _progress.Remove(nonce);
-        }
-        if (nonce is not null && IsCurrentGeneration(message))
-            _ = TryEditComponentsAsync(message.ThreadId, message.MessageId, null);
+        string? channel = RemoveProgressHandle(message);
+        if (channel is not null && IsCurrentGeneration(message))
+            _ = TryEditComponentsAsync(channel, message.MessageId, null);
     }
 
     public async Task CompleteProgressAsync(ChatProgressMessage message, CancellationToken cancellationToken = default)
     {
         if (message is null || !ReferenceEquals(message.Owner, _progressOwner)) return;
-        bool removed = false;
+        string? channel = RemoveProgressHandle(message);
+        if (channel is not null && IsCurrentGeneration(message))
+            await TryEditComponentsAsync(channel, message.MessageId, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    private string? RemoveProgressHandle(ChatProgressMessage message)
+    {
         lock (_actionLock)
         {
-            foreach (var item in _progress.Where(item => item.Value.Handle == message).ToArray())
-            { _progress.Remove(item.Key); removed = true; }
+            var item = _progress.FirstOrDefault(candidate => candidate.Value.Handle == message);
+            if (item.Key is null) return null;
+            _progress.Remove(item.Key);
+            return MessageChannelId(item.Value.Request);
         }
-        if (removed && IsCurrentGeneration(message)) await TryEditComponentsAsync(message.ThreadId, message.MessageId, null, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IAsyncDisposable> PostActionsAsync(ChatRequest origin, string text, ChatActionKind kind,
@@ -605,10 +721,10 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
         lock (_actionLock) _actions.Add(action.Nonce, action);
         try
         {
-            var response = await SendMessageAsync(origin.ChannelId, origin.ThreadId, LimitMessage(text),
+            var response = await SendMessageAsync(origin, LimitMessage(text),
                 ApprovalComponents(action), cancellationToken).ConfigureAwait(false);
             action.MessageId = response.Id ?? throw new InvalidOperationException("Discord did not return the action message ID.");
-            action.ChannelId = origin.ThreadId;
+            action.ChannelId = MessageChannelId(origin);
             return new ActionLease(this, action);
         }
         catch
@@ -705,7 +821,7 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
             if (!customId.StartsWith("cabs.", StringComparison.Ordinal)) return null;
             var nonce = customId[5..];
             if (!_progress.TryGetValue(nonce, out var progress) || progress.StopRequested || DateTimeOffset.UtcNow > progress.ExpiresAt ||
-                progress.Generation != Volatile.Read(ref _progressGeneration) || progress.Handle.MessageId != message || progress.Request.ThreadId != channel ||
+                progress.Generation != Volatile.Read(ref _progressGeneration) || progress.Handle.MessageId != message || MessageChannelId(progress.Request) != channel ||
                 progress.Request.UserId != actor || progress.Request.GuildId != guild ||
                 !ChatAccessPolicy.IsAllowedRequest(settings, "discord", actor, progress.Request.ChannelId,
                     progress.Request.ThreadId, guild)) return null;
@@ -749,17 +865,32 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
         catch { }
     }
 
-    private async Task<DiscordMessageResponse> SendMessageAsync(string parentChannel, string threadId, string text,
-        object? components, CancellationToken ct)
+    private static bool HasScopedDmRoot(ChatRequest request) =>
+        request.IsDirectMessage && request.GuildId is null && request.ThreadId != request.ChannelId;
+
+    private static string MessageChannelId(ChatRequest request) =>
+        HasScopedDmRoot(request) ? request.ChannelId : request.ThreadId;
+
+    private static Dictionary<string, object?> CreateMessageMetadata(ChatRequest request)
     {
         var payload = new Dictionary<string, object?>
         {
-            ["content"] = text,
             ["allowed_mentions"] = new { parse = Array.Empty<string>(), users = Array.Empty<string>(), roles = Array.Empty<string>(), replied_user = false }
         };
+        if (HasScopedDmRoot(request))
+            payload["message_reference"] = new { message_id = request.ThreadId, channel_id = request.ChannelId, fail_if_not_exists = true };
+        return payload;
+    }
+
+    private async Task<DiscordMessageResponse> SendMessageAsync(ChatRequest request, string text,
+        object? components, CancellationToken ct)
+    {
+        var payload = CreateMessageMetadata(request);
+        payload["content"] = text;
         if (components is not null) payload["components"] = components;
-        // Discord message endpoints take the actual destination channel (thread IDs are channels).
-        return await SendApiAsync<DiscordMessageResponse>(HttpMethod.Post, $"channels/{Escape(threadId)}/messages", payload, ct).ConfigureAwait(false);
+        // An attached DM has a logical root message, not a separate Discord thread channel.
+        return await SendApiAsync<DiscordMessageResponse>(HttpMethod.Post,
+            $"channels/{Escape(MessageChannelId(request))}/messages", payload, ct).ConfigureAwait(false);
     }
 
     private async Task EditMessageAsync(string channelId, string messageId, string text, object? components, CancellationToken ct)
@@ -1025,6 +1156,15 @@ public sealed partial class DiscordGatewayTransport : IChatTransport, IChatProgr
     private static bool HasTrigger(string text) => Regex.IsMatch(text, @"^!cab(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static bool HasBotMention(string text, string? bot) => !string.IsNullOrWhiteSpace(bot) &&
         (text.Contains($"<@{bot}>", StringComparison.Ordinal) || text.Contains($"<@!{bot}>", StringComparison.Ordinal));
+    private static bool IsLeadingAttachMention(string? text, string? bot)
+    {
+        if (text is null || string.IsNullOrWhiteSpace(bot)) return false;
+        string mention = text.StartsWith($"<@!{bot}>", StringComparison.Ordinal) ? $"<@!{bot}>" : $"<@{bot}>";
+        return text.StartsWith(mention, StringComparison.Ordinal) && text.Length > mention.Length &&
+            char.IsWhiteSpace(text[mention.Length]) &&
+            text[mention.Length..].Trim().Equals("attach", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string CleanPrompt(string text, string? bot)
     {
         string prompt = text;
