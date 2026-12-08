@@ -11,6 +11,8 @@
 1. CABの **手動で実行 → CLIの続きから開く** で、表示中の作業フォルダーの会話を選びます。見つからなければ「フォルダー変更」で元の作業フォルダーを開きます。
 2. 元のCLIを閉じ、続きの依頼を書いて「実行」を押します。チャットには接続しません。
 
+PCでの再開とDMへの接続のどちらでも、一覧では会話名の下に更新日時と短いセッションIDが表示されます。同じ名前の会話はこの情報で見分けてください。
+
 ### 1対1 DMで続ける
 
 Mattermost、Slack、DiscordでCABへの個別DMを許可し、依頼するユーザーをCABの「許可ユーザー」に追加しておきます。グループDMと共有チャンネルからは接続できません。
@@ -33,6 +35,8 @@ You can resume interactive **Claude Code CLI** or **Codex CLI** conversations st
 
 1. Choose **Run manually → Open a CLI session**. Pick a conversation from the displayed working folder. Use **Change folder** if it was started elsewhere.
 2. Close the original CLI, enter your follow-up and select **Run**. This does not connect the conversation to chat.
+
+Both pickers show the last update and a short session ID beneath the conversation title. Use these details to tell apart conversations with the same title.
 
 ### Continue in a one-to-one DM
 

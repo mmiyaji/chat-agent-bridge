@@ -136,3 +136,13 @@ The dedicated agent bot account connects Bridge to chat and carries messages. It
 Bridge launches the selected CLI on the Windows PC in a configured trusted workspace. The CLI connects with the AI service account configured in that CLI. Requests from allowed users use the PC's configured CLI permissions and AI service quota. Approval to start a request and the CLI's permission to perform individual actions are separate controls.
 
 Results return to the original thread. By default, the bot posts results automatically in the original thread.
+
+## 1.2.0用 Microsoft Store 更新文案（未登録・未提出）
+
+### 日本語
+
+Claude CodeやCodexで始めた会話を、CABで再開したり、Mattermost・Slack・Discordの1対1 DMで続けたりできます。Qwen Codeも試用対応しました。チャットの接続先を選びやすくし、保存済みの会話も探しやすくしました。
+
+### English
+
+Resume a Claude Code or Codex conversation in CAB, or continue it in a one-to-one Mattermost, Slack, or Discord DM. Qwen Code support is also available as a preview. It’s easier to choose a chat service and find saved conversations.

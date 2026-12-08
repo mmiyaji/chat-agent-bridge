@@ -79,7 +79,7 @@ window.CAB_EN = {
  "i2": "For the ZIP, extract it to a writable folder and start <code>ChatAgentBridge.Desktop.exe</code>.",
  "i3": "Install and sign in to your CLI, then pick the CLI and work folder in the setup guide and run the CLI check.",
  "i4": "Create a bot in your chat service and enter the connection details and allowed users in Chat settings.",
- "i5": "Connect from the Chat page and post a request in chat. By default, requests from allowed users run without approval on the PC.",
+ "i5": "Connect from the status line on the Chat page and post a request in chat. Select Set up connection if no service is configured. By default, requests from allowed users run without approval on the PC.",
  "h.tips": "Tips",
  "tip1.t": "See where things stand with <code>!cab status</code>",
  "tip1.d": "Replies with your requests in that thread, with agent, model, permission and work folder. Permissions that run without asking are marked with ⚠.",

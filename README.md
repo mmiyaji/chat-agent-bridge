@@ -72,6 +72,8 @@ These are app-to-service connections maintained from the PC. Request start rules
 
 The sidebar shows the connected chat service and its status. Select it to open Chat; when the sidebar is collapsed, the service icon and status marker remain visible.
 
+The status line in **Chat** lets you connect or manage your connection. **Set up connection** opens Chat settings if no service is ready. If other services are ready, use the arrow next to **Connect to …** to choose one. While connected, **Manage connection** offers reconnect, disconnect, and Chat settings.
+
 | Feature | Description |
 | --- | --- |
 | Chat requests | Slack, Mattermost and Discord requests with thread-based conversation continuation |
