@@ -20,7 +20,8 @@ public sealed class LocalClaudeChatAttachTests : IDisposable
     };
 
     private SessionKey Key(string thread = "thread") => ChatSessionScope.Create("mattermost", "dm", thread, "owner", Settings.MattermostServerUrl);
-    private LocalClaudeSession Session => new(Guid.NewGuid(), _path, Path.Combine(_path, "config"), "Not shared", DateTimeOffset.UtcNow);
+    private LocalClaudeSession Session => new(Guid.NewGuid(), _path, Path.Combine(_path, "config"), "Not shared", DateTimeOffset.UtcNow)
+    { IsInteractiveTerminal = true };
 
     [Theory]
     [InlineData("!cab attach", ChatControlCommandKind.Attach)]
@@ -43,6 +44,7 @@ public sealed class LocalClaudeChatAttachTests : IDisposable
         Assert.False(await store.TryAttachLocalClaudeAsync(Key(), Settings with { MattermostAllowDirectMessages = false }, session, future, _ => LocalClaudeAvailability.Ready));
         Assert.False(await store.TryAttachLocalClaudeAsync(Key(), Settings with { TrustedWorkspaceRoots = Path.Combine(_path, "other") }, session, future, _ => LocalClaudeAvailability.Ready));
         Assert.False(await store.TryAttachLocalClaudeAsync(Key(), Settings with { MattermostServerUrl = "https://other.invalid" }, session, future, _ => LocalClaudeAvailability.Ready));
+        Assert.False(await store.TryAttachLocalClaudeAsync(Key(), Settings, session with { IsInteractiveTerminal = false }, future, _ => LocalClaudeAvailability.Ready));
         Assert.Empty(await store.ListAsync());
     }
 
@@ -68,7 +70,10 @@ public sealed class LocalClaudeChatAttachTests : IDisposable
         Assert.False((await runner.RunAsync(Key(), Settings with { MattermostAllowedUserIds = "other" }, "hi")).Success);
         Assert.Equal(0, fake.Runs);
         Assert.True((await runner.RunAsync(Key(), Settings, "hi")).Success);
-        Assert.Equal(1, fake.Runs);
+        Assert.True((await runner.RunAsync(Key(), Settings, "hi")).Success);
+        Assert.True((await runner.RunAsync(Key(), Settings, "hi")).Success);
+        Assert.Equal(3, fake.Runs);
+        Assert.True(Assert.Single(await store.ListAsync()).HasLocalClaudeProvenance());
     }
 
     private sealed class Runner(Guid sessionId) : IAgentRunner

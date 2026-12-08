@@ -244,7 +244,7 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
             await ProcessPostAsync(post, currentSettings, _currentUserId ?? "", username, sessions, continuations, _seen,
                 async (request, ct) =>
                 {
-                    if (!_botCache.TryGet(request.UserId, out var isBot))
+                    if (!_botCache.TryGet(request.UserId, out var isBot) || ChatControlCommand.IsAttachCommand(request.Text))
                     {
                         MattermostUser author;
                         try { author = await GetAuthorWithRetryAsync(root, token, request.UserId, ct).ConfigureAwait(false); }
@@ -252,6 +252,7 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
                             ex is OperationCanceledException && !ct.IsCancellationRequested) { return false; }
                         isBot = author.IsBot;
                         _botCache.Set(request.UserId, isBot);
+                        if (ChatControlCommand.IsAttachCommand(request.Text)) request = request with { UserDisplayName = author.Username };
                     }
                     if (isBot) return false;
                     await onRequest(request, ct).ConfigureAwait(false);
@@ -529,6 +530,8 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
         return new ChatRequest("mattermost", post.ChannelId, threadId, post.UserId, text, post.Id)
         {
             IsDirectMessage = isDirectMessage,
+            ProviderCreatedAt = post.CreateAt is > 0 and <= 253402300799999
+                ? DateTimeOffset.FromUnixTimeMilliseconds(post.CreateAt.Value) : null,
             IncomingFiles = files,
             IncomingFilesError = filesError
         };
@@ -702,5 +705,6 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
         [property: JsonPropertyName("message")] string Message,
         [property: JsonPropertyName("root_id")] string? RootId,
         [property: JsonPropertyName("props")] JsonElement? Props,
-        [property: JsonPropertyName("file_ids")] JsonElement? FileIds);
+        [property: JsonPropertyName("file_ids")] JsonElement? FileIds,
+        [property: JsonPropertyName("create_at")] long? CreateAt);
 }

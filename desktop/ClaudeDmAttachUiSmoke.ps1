@@ -11,7 +11,7 @@ $id=[guid]::NewGuid().ToString('D')
 $file=Join-Path $sessions "$id.jsonl"
 @(
  (@{type='custom-title';sessionId=$id;customTitle='CAB private synthetic title'}|ConvertTo-Json -Compress)
- (@{type='user';sessionId=$id;cwd=$work;isSidechain=$false;message=@{content='CAB private synthetic prior turn'}}|ConvertTo-Json -Compress)
+ (@{type='user';sessionId=$id;cwd=$work;entrypoint='cli';isSidechain=$false;message=@{content='CAB private synthetic prior turn'}}|ConvertTo-Json -Compress)
 ) | Set-Content -Encoding utf8NoBOM -LiteralPath $file
 function waitfor($f,$desc,[int]$sec=22){$limit=(Get-Date).AddSeconds($sec);do{$v=&$f;if($v){return $v};Start-Sleep -Milliseconds 170}while((Get-Date)-lt$limit);throw "Timed out: $desc"}
 function json($name,$x){$x|ConvertTo-Json -Depth 8|Set-Content -Encoding utf8NoBOM -LiteralPath (Join-Path $data $name)}
@@ -50,8 +50,10 @@ try {
    $tree.FindFirst([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.PropertyCondition]::new($property,$value))
  }
  function go($name){$e=waitfor {$x=el $name;if($x -and $x.Current.IsEnabled){$x}} $name;$pat=$null;if($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pat)){$pat.Invoke()}else{$e.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()}}
- function send($msg,$channel='ui-dm',$author='alice',$post='attach-root',$thread='', [bool]$quiet=$false){
-  $body=ConvertTo-Json -Compress @{text=$msg;channel=$channel;user=$author;id=$post;thread=$thread;plain=$quiet}
+ function send($msg,$channel='ui-dm',$author='alice',$post='attach-root',$thread='', [bool]$quiet=$false,$createdAt=$null){
+  $payload=@{text=$msg;channel=$channel;user=$author;id=$post;thread=$thread;plain=$quiet}
+  if($null -ne $createdAt){$payload.createAt=$createdAt}
+  $body=ConvertTo-Json -Compress $payload
   Invoke-RestMethod "$endpoint/test/request" -ContentType application/json -Method Post -Body $body|Out-Null
  }
  function replies { (Invoke-RestMethod "$endpoint/test/results").replies }
@@ -62,10 +64,15 @@ try {
  [void](waitfor {(Invoke-RestMethod "$endpoint/test/results").connections -eq 1} 'connected')
  send 'attach' 'ui-channel' 'alice' 'not-dm'
  [void](waitfor {replies|Where-Object message -like '*one-to-one*'} 'channel denied')
+ send 'attach' 'ui-group-dm' 'alice' 'group-not-allowed'
  send 'attach' 'ui-dm' 'bob' 'not-allowed'
  Start-Sleep -Milliseconds 500
  assert (!(el ClaudeAttachReviewButton) -or (el ClaudeAttachReviewButton).Current.IsOffscreen) 'Unauthorized user opened attach'
  not-run
+ send 'attach' 'ui-dm' 'alice' 'stale-post' '' $false ([DateTimeOffset]::UtcNow.AddMinutes(-11).ToUnixTimeMilliseconds())
+ [void](waitfor {replies|Where-Object message -like '*request is stale*'} 'expired remote post refused')
+ send 'attach' 'ui-dm' 'alice' 'nested-post' 'old-root'
+ [void](waitfor {replies|Where-Object message -like '*not as a thread reply*'} 'nested attach refused')
  send 'attach'
  [void](waitfor {replies|Where-Object message -like '*expires in 10 minutes*'} 'DM queued')
  send 'do not run before approval' 'ui-dm' 'alice' 'hold' 'attach-root' $true

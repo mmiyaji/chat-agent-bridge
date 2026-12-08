@@ -1187,6 +1187,9 @@ After: {2}</value></data>
   <data name="ClaudeAttachConnectedLocally" xml:space="preserve"><value>The session was connected, but the DM confirmation could not be sent.</value></data>
   <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermost user: {0}&#10;DM: {1}&#10;Working folder: {2}&#10;&#10;CAB does not post prior messages. Future answers may refer to that conversation, so only connect it if this recipient may see its contents.</value></data>
   <data name="ClaudeAttachDeclined" xml:space="preserve"><value>The request was declined on the PC. No session was connected.</value></data>
+  <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>Send !cab attach as a new message in the one-to-one Mattermost DM, not as a thread reply.</value></data>
+  <data name="ClaudeAttachExpired" xml:space="preserve"><value>This request is stale. Send a new !cab attach message in the DM.</value></data>
+  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>No sessions started in an interactive Claude Code terminal were found in this working folder.</value></data>
   <data name="ClaudeAttachTitle" xml:space="preserve"><value>Claude Code connection request</value></data>
   <data name="ClaudeAttachApprove" xml:space="preserve"><value>Connect to this DM</value></data>
   <data name="ClaudeAttachNotification" xml:space="preserve"><value>Open CAB to review the request and select a session. Nothing has run.</value></data>

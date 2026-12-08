@@ -84,6 +84,7 @@ const server = http.createServer(async (req, res) => {
     });
     const post = {
       id: body.id, root_id: body.thread, channel_id: body.channel || 'ui-channel', user_id: body.user || 'alice',
+      create_at: body.createAt ?? Date.now(),
       message: body.plain ? body.text : `${body.mention ? '@cc-agent-bot' : '!cab'} ${body.text}`,
       file_ids: body.invalidFileIds ? 'invalid-file-ids' : fileIds
     };
@@ -121,6 +122,8 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(401).end('{}');
   } else if (req.method === 'GET' && req.url === '/api/v4/channels/ui-dm') {
     res.end(JSON.stringify({ id: 'ui-dm', type: 'D' }));
+  } else if (req.method === 'GET' && req.url === '/api/v4/channels/ui-group-dm') {
+    res.end(JSON.stringify({ id: 'ui-group-dm', type: 'G' }));
   } else if (req.method === 'GET' && req.url === '/api/v4/users/me/teams') {
     res.end(JSON.stringify([{ id: 'ui-team', display_name: 'Offline UI Fixture' }]));
   } else if (req.method === 'GET' && req.url.startsWith('/api/v4/users/me/teams/ui-team/channels?')) {

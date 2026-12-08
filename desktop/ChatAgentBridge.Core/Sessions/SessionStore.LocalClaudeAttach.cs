@@ -19,7 +19,7 @@ public sealed partial class SessionStore
         DateTimeOffset expiresAt, Func<LocalClaudeSession, LocalClaudeAvailability> check,
         CancellationToken cancellationToken = default)
     {
-        if (!CanUseLocalClaudeChat(key, settings) || !Directory.Exists(session.Workspace) ||
+        if (!session.IsInteractiveTerminal || !CanUseLocalClaudeChat(key, settings) || !Directory.Exists(session.Workspace) ||
             !ExecutionPolicy.IsWorkspaceTrusted(settings, session.Workspace) ||
             !LocalClaudeSessions.SamePath(settings.WorkspaceRoot, session.Workspace))
             return Task.FromResult(false);

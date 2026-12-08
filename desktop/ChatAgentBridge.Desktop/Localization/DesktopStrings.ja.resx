@@ -1191,6 +1191,9 @@
   <data name="ClaudeAttachConnectedLocally" xml:space="preserve"><value>セッションは接続しましたが、DMに確認を送れませんでした。</value></data>
   <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermostユーザー：{0}&#10;DM：{1}&#10;作業フォルダー：{2}&#10;&#10;過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
   <data name="ClaudeAttachDeclined" xml:space="preserve"><value>PC側で依頼を却下しました。セッションは接続していません。</value></data>
+  <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>!cab attach はスレッドへの返信ではなく、1対1のMattermost DMに新しいメッセージとして送ってください。</value></data>
+  <data name="ClaudeAttachExpired" xml:space="preserve"><value>この依頼は古すぎます。DMに新しい !cab attach を送ってください。</value></data>
+  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>この作業フォルダーには、対話型のClaude Code CLIで始めたセッションがありません。</value></data>
   <data name="ClaudeAttachTitle" xml:space="preserve"><value>Claude Codeの接続依頼</value></data>
   <data name="ClaudeAttachApprove" xml:space="preserve"><value>このDMに接続</value></data>
   <data name="ClaudeAttachNotification" xml:space="preserve"><value>CABを開き、接続先とセッションを確認してください。まだ実行していません。</value></data>

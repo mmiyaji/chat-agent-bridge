@@ -30,6 +30,19 @@ public sealed partial class ChatInboxViewModel
             return;
         }
         var key = CreateControlScope(request, received);
+        var now = DateTimeOffset.UtcNow;
+        if (request.MessageId != request.ThreadId)
+        {
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachTopLevelOnly"), token);
+            return;
+        }
+        if (request.ProviderCreatedAt is not { } createdAt || createdAt > now.AddSeconds(30) ||
+            createdAt.AddMinutes(10) <= now)
+        {
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachExpired"), token);
+            return;
+        }
+        var expiresAt = (createdAt < now ? createdAt : now).AddMinutes(10);
         if (!SessionStore.CanUseLocalClaudeChat(key, current))
         {
             await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachUnavailable"), token);
@@ -45,11 +58,13 @@ public sealed partial class ChatInboxViewModel
             await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachExisting"), token);
             return;
         }
-        var pending = new LocalClaudeAttachRequest(transport, received, request, key, DateTimeOffset.UtcNow.AddMinutes(10));
+        if (_localClaudeAttach is { } active && DateTimeOffset.UtcNow < active.ExpiresAt) return;
+        var pending = new LocalClaudeAttachRequest(transport, received, request, key, expiresAt);
         _localClaudeAttach = pending;
         HasLocalClaudeAttach = true;
         LocalClaudeAttachRequested?.Invoke();
         _ = ExpireLocalClaudeAttachAsync(pending, _connection?.Token ?? token);
+        await AuditLocalClaudeAttachAsync("claude_attach_requested", request, token);
         await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachQueued"), token);
     }
 
@@ -61,7 +76,10 @@ public sealed partial class ChatInboxViewModel
             if (delay > TimeSpan.Zero) await Task.Delay(delay, token);
         }
         catch (OperationCanceledException) { }
+        if (!ReferenceEquals(_localClaudeAttach, pending)) return;
         ClearLocalClaudeAttach(pending);
+        if (!token.IsCancellationRequested)
+            await AuditLocalClaudeAttachAsync("claude_attach_expired", pending.Chat, token);
     }
 
     private void ClearLocalClaudeAttach(LocalClaudeAttachRequest pending)
@@ -97,6 +115,7 @@ public sealed partial class ChatInboxViewModel
         if (!await _sessions.TryAttachLocalClaudeAsync(pending.Key, current, session, pending.ExpiresAt, token))
             return false;
         ClearLocalClaudeAttach(pending);
+        await AuditLocalClaudeAttachAsync("claude_attach_approved", pending.Chat, connection.Token);
         // A delivery failure does not undo a committed binding; the UI still reports success.
         try
         {
@@ -107,10 +126,18 @@ public sealed partial class ChatInboxViewModel
         return true;
     }
 
+    private async Task AuditLocalClaudeAttachAsync(string kind, ChatRequest request, CancellationToken token)
+    {
+        // Audit only the action and chat scope, never the local path or session contents.
+        try { await AuditAsync(kind, request, null, token); }
+        catch (Exception) { }
+    }
+
     internal async Task DeclineLocalClaudeAttachAsync(LocalClaudeAttachRequest pending)
     {
         if (!ReferenceEquals(_localClaudeAttach, pending)) return;
         ClearLocalClaudeAttach(pending);
+        await AuditLocalClaudeAttachAsync("claude_attach_declined", pending.Chat, _connection?.Token ?? new CancellationToken(true));
         try
         {
             await ReplyToControlAsync(pending.Transport, pending.Received, pending.Chat,

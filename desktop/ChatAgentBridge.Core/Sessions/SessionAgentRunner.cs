@@ -88,6 +88,7 @@ public sealed class SessionAgentRunner
                 {
                     Progress = progress, ActiveTurnChanged = activeTurnChanged,
                     LocalClaudeResume = new(Guid.Parse(existing.SessionId), existing.WorkspaceRoot, config, null, existing.UpdatedAt)
+                    { IsInteractiveTerminal = true }
                 }, cancellationToken).ConfigureAwait(false)
                 : await _runner.RunAsync(resumedSettings, prompt, progress, activeTurnChanged, cancellationToken).ConfigureAwait(false);
             var resumedClaude = tracksClaude ? resumed.Claude ?? ClaudeOutputParser.Parse(resumed.Output) : null;

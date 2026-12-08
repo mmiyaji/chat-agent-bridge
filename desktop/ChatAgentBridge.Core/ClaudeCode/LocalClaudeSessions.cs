@@ -5,7 +5,11 @@ using System.Text.Json;
 
 namespace ChatAgentBridge.Core.ClaudeCode;
 
-public sealed record LocalClaudeSession(Guid Id, string Workspace, string ConfigDirectory, string? Title, DateTimeOffset LastUpdated);
+public sealed record LocalClaudeSession(Guid Id, string Workspace, string ConfigDirectory, string? Title, DateTimeOffset LastUpdated)
+{
+    // Claude's normal interactive CLI writes "cli"; CAB and headless print mode write "sdk-cli".
+    public bool IsInteractiveTerminal { get; init; }
+}
 
 public enum LocalClaudeAvailability { Ready, InUse, Unknown, NotFound }
 
@@ -57,7 +61,7 @@ public static class LocalClaudeSessions
             if (!Directory.Exists(bucket)) return LocalClaudeAvailability.NotFound;
             EnsureRegularDirectory(bucket);
             var actual = ReadSession(Path.Combine(bucket, session.Id.ToString("D") + ".jsonl"), session.Id, workspace, currentConfig);
-            if (actual is null) return LocalClaudeAvailability.NotFound;
+            if (actual is null || session.IsInteractiveTerminal && !actual.IsInteractiveTerminal) return LocalClaudeAvailability.NotFound;
 
             // Foreground Claude, including an idle terminal, registers here on current Windows builds.
             // An unreadable live registration blocks. Unregistered builds still rely on the user's explicit close confirmation.
@@ -142,7 +146,10 @@ public static class LocalClaudeSessions
                     if (type != "user" || Field(row, "cwd") is not { } cwd) continue;
                     if (row.TryGetProperty("isSidechain", out var sidechain) && sidechain.ValueKind == JsonValueKind.True) continue;
                     if (!SamePath(cwd, workspace)) return null;
-                    return new(id, workspace, config, title ?? ReadPromptLabel(row), new DateTimeOffset(file.LastWriteTimeUtc));
+                    return new(id, workspace, config, title ?? ReadPromptLabel(row), new DateTimeOffset(file.LastWriteTimeUtc))
+                    {
+                        IsInteractiveTerminal = Field(row, "entrypoint") == "cli"
+                    };
                 }
             }
         }

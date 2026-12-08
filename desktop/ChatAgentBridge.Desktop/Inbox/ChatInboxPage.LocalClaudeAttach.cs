@@ -34,14 +34,16 @@ public sealed partial class ChatInboxPage
         {
             var current = await ViewModel.ResolveLocalClaudeAttachAsync(pending, CancellationToken.None);
             if (current is null) { ViewModel.Status = DesktopText.Get("ClaudeAttachUnavailable"); return; }
-            var sessions = await Task.Run(() => LocalClaudeSessions.List(current.WorkspaceRoot));
+            var sessions = await Task.Run(() => LocalClaudeSessions.List(current.WorkspaceRoot).Where(s => s.IsInteractiveTerminal).ToArray());
+            var requester = string.IsNullOrWhiteSpace(pending.Chat.UserDisplayName) ? pending.Chat.UserId
+                : $"{pending.Chat.UserDisplayName} ({pending.Chat.UserId})";
             if (!ReferenceEquals(ViewModel.LocalClaudeAttach, pending)) return;
             var choices = new ComboBox
             {
                 PlaceholderText = DesktopText.Get("LocalClaudeListPlaceholder"),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 MaxDropDownHeight = 240,
-                IsEnabled = sessions.Count != 0
+                IsEnabled = sessions.Length != 0
             };
             foreach (var session in sessions)
                 choices.Items.Add(new TextBlock
@@ -55,16 +57,16 @@ public sealed partial class ChatInboxPage
             var closed = new CheckBox
             {
                 Content = new TextBlock { Text = DesktopText.Get("LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
-                IsEnabled = sessions.Count != 0
+                IsEnabled = sessions.Length != 0
             };
             AutomationProperties.SetAutomationId(closed, "ClaudeAttachClosed");
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
-            if (sessions.Count == 0) error.Text = DesktopText.Get("LocalClaudeEmpty");
+            if (sessions.Length == 0) error.Text = DesktopText.Get("ClaudeAttachNoInteractiveSession");
             var body = new StackPanel { Spacing = 12 };
             body.Children.Add(new TextBlock
             {
-                Text = DesktopText.Get("ClaudeAttachDetails", pending.Chat.UserId, pending.Chat.ChannelId, current.WorkspaceRoot),
+                Text = DesktopText.Get("ClaudeAttachDetails", requester, pending.Chat.ChannelId, current.WorkspaceRoot),
                 TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
             body.Children.Add(choices);

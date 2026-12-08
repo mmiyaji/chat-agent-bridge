@@ -60,6 +60,7 @@ public sealed record ChatRequest(
     public string? IncomingFilesError { get; init; }
     /// <summary>Provider-supplied display metadata for the requester; never used for access decisions.</summary>
     public string? UserDisplayName { get; init; }
+    public DateTimeOffset? ProviderCreatedAt { get; init; }
     /// <summary>
     /// Transport-generated stop signal target. When set, the request represents a cancellation
     /// signal for this original request's MessageId and must not be treated as a new AI request.
