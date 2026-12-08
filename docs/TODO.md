@@ -1,6 +1,6 @@
 # TODO
 
-- [ ] 1.2.0: 既存Claude Code CLIセッションの再開とMattermost DMからの接続を追加。日英の案内と使い方を整備。Microsoft Storeの下書きは検証済み、審査提出・GitHub公開は承認待ち。ARM64実機と、通知クリック直後の前面表示は未確認。
+- [ ] 旧1.2.0候補は公開中止。Codex CLIとClaude Code CLI、Mattermost・Slack・Discordの1対1 DMに対応する別ブランチで検証。旧Store下書きは未提出のまま保留。審査・push・サイト公開を行わない。
 
 - [ ] 1.1.4 公開候補: チャット設定の案内・復旧と狭い画面の操作、ポータブル更新の復旧を検証し、公開の承認を待つ。CLI セッション連携の試作は対象外。
 

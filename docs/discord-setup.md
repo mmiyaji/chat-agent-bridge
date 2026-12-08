@@ -45,6 +45,10 @@ BridgeはPCからDiscordのGatewayへ接続します。公開のHTTPエンドポ
 
 利用中はPCを起動し、接続を維持してください。Botトークンは現在のWindowsユーザー用に暗号化して保存するため、データを別PCへ移した場合は入力し直します。
 
+## 既存のCLIセッションをDMで続ける
+
+Botとの1対1 DMに `!cab attach` を新規投稿し、PCのCABで接続を確認します。接続が確認できたら元の接続依頼にDiscordの「返信」で続けます。 [既存セッションの使い方](session-attachment.md#日本語)も参照してください。
+
 ## トラブルシューティング
 
 | 症状 | 確認すること |
@@ -103,6 +107,10 @@ Requests in a server require both the user and the server to be allowed.
 - **Files**: attach images or logs to the request. Received files follow the app's shared type, size and count limits and are saved temporarily in the working folder after the request is approved. Generated files go through the shared attachment approval. Approving agent operations and approving generated-file uploads are separate settings.
 
 Keep the PC awake and connected while you use it. The bot token is encrypted for the current Windows user and must be re-entered after moving data to another PC.
+
+### Continue an existing CLI session in a DM
+
+Send `!cab attach` as a new message in your one-to-one DM with the bot and approve in CAB on the PC. After approving, use Discord’s Reply on your original connection request. See the [session guide](session-attachment.md#english).
 
 ### Troubleshooting
 

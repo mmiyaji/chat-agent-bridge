@@ -52,6 +52,10 @@ BridgeはSocket Modeで、PCからSlackへ接続します。公開URLやポー�
 
 履歴に表示するワークスペース名は `auth.test` から取得し、追加の権限は不要です。ユーザー名・チャンネル名の取得はメタデータAPIだけを使い、投稿本文は読みません。取得に成功した名前は24時間、失敗は権限変更後も最大5分間キャッシュされます。表示名は実行の許可に影響しません。許可はユーザーIDで判定します。
 
+## 既存のCLIセッションをDMで続ける
+
+Botとの1対1 DMに `!cab attach` を新規投稿し、PCのCABで接続を確認します。接続が確認できたら同じスレッドに返信します。 [既存セッションの使い方](session-attachment.md#日本語)も参照してください。
+
 ## トラブルシューティング
 
 | 症状 | 確認すること |
@@ -118,6 +122,10 @@ After adding scopes later, **reinstall the app to the workspace**, then reconnec
 - **Approvals**: approve the request to start on the PC. With Codex App Server and sharing approvals in chat enabled, approve CLI operations with `!cab approve <code>` / `!cab reject <code>`.
 
 Workspace names in history come from `auth.test`, which needs no extra scope. User and channel names use metadata APIs only and never read message text. Successful names are cached for 24 hours; a failed lookup may stay cached for up to 5 minutes after a permission change. Display names never grant access; access is decided by user ID.
+
+### Continue an existing CLI session in a DM
+
+Send `!cab attach` as a new message in your one-to-one DM with the bot and approve in CAB on the PC. After approving, reply in the same Slack thread. See the [session guide](session-attachment.md#english).
 
 ### Troubleshooting
 

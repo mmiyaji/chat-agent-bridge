@@ -233,12 +233,11 @@ Recurring requests follow the current approval settings and run while the app is
 
 You can also inspect live output and stop a request on the PC.
 
-### Continue a Claude Code CLI conversation (1.2.0)
+### Continue a conversation started in a CLI
 
-- **Resume on your PC:** In **Run manually**, choose **Open a Claude Code session** and pick a conversation in the displayed working folder. Close the original CLI before you select **Run**. Use **Change folder** to look in another location. This does not connect the session to chat.
-- **Continue in a Mattermost DM:** An allowed user sends `@bot-name attach` or `!cab attach` as a new message in a one-to-one DM with the bot. In CAB on the PC, go to **Chat → Review request**, choose a conversation in a trusted folder and approve. Reply in the same thread.
+Resume a Claude Code CLI or Codex CLI conversation in CAB from **Run manually → Open a CLI session**. You can also request a connection from a one-to-one Mattermost, Slack, or Discord DM and approve it in CAB on the PC.
 
-See the [Mattermost guide](docs/mattermost-setup.md#continue-an-existing-claude-code-cli-session-in-a-dm-120) for the approval steps and what to check if a session does not appear.
+See the [session guide](docs/session-attachment.md#english) for the Codex setting and how to reply in each chat app.
 
 ## History and usage
 

@@ -90,16 +90,9 @@ Bridgeは起動中のPCからMattermostのREST APIとWebSocketへ接続します
 
 最初の依頼を受け付けた後は、承認待ちの間でもその接続中は返信で続けられます。AIのセッションか承認済みの作業フォルダーが保存された後は、再接続・再起動後も同じ本人が続けられます。何も保存される前に切断した場合は、もう一度メンションか `!cab` で開始してください。
 
-### 既存のClaude Code CLIセッションをDMで続ける（1.2.0）
+### 既存のCLIセッションをDMで続ける
 
-PCのターミナルで始めたClaude Code CLIの会話を、MattermostのBotとの1対1 DMから続けられます。CABで個別DMの受付を有効にし、依頼するユーザーを「許可ユーザー」に追加しておきます。
-
-1. Botとの1対1 DMに `@ボット名 attach` または `!cab attach` を**新規メッセージ**として投稿します。既存スレッドへの返信では始められません。
-2. PCのCABで **チャット → 依頼を確認** を開き、依頼元のDMと会話の作業フォルダーを確かめます。通知を見逃しても、未処理の間はサイドバーの「チャット」のバッジと画面上部から確認できます。
-3. 会話を選び、元のClaude Code CLIを閉じてから接続を確定します。既定の作業フォルダーは変わりません。
-4. **接続依頼を送ったメッセージのスレッドに返信**すると会話が続きます。接続しただけでは実行せず、過去ログをDMに投稿しません。以降の回答は過去の会話を参照することがあります。
-
-一覧に出るのは、このPCの信頼済みフォルダーとその配下で、対話型Claude Code CLIから始めた会話です。表示されない場合は、PC側の「信頼するフォルダー」設定と作業場所を確認してください。待機中でも元のCLIを閉じてから接続してください。依頼が10分経って失効したら、DMにコマンドをもう一度新規投稿します。Claude Desktop、別PC、グループDM、共有チャンネル、Slack・Discordからの接続は対象外です。
+Claude Code CLIまたはCodex CLIで始めた会話を接続するには、Botとの1対1 DMに `@ボット名 attach` または `!cab attach` を新規投稿します。PCのCABで接続を確認したあと、同じスレッドに返信してください。詳しくは[既存セッションの使い方](session-attachment.md#日本語)を参照してください。
 
 ## トラブルシューティング
 
@@ -207,16 +200,9 @@ This applies to Mattermost REST authentication, user lookup, post-link checks, r
 
 After the first request is received, replies continue the conversation for the current connection, even while approval is pending. Once an AI session or an approved working folder is saved, the same sender can also continue after reconnecting or restarting. If the connection ends before anything is saved, start again with a mention or `!cab`. The app does not retrieve posts missed while Mattermost is disconnected; check connection status and repost if a request did not arrive.
 
-### Continue an existing Claude Code CLI session in a DM (1.2.0)
+### Continue an existing CLI session in a DM
 
-Continue a conversation started in Claude Code CLI on the PC from a one-to-one Mattermost DM with your bot. In CAB, turn on individual DM intake and add the requester to **Allowed users**.
-
-1. Send `@bot-name attach` or `!cab attach` as a **new message** in your one-to-one DM with the bot. Do not send it as a thread reply.
-2. On the PC, open **Chat → Review request** in CAB. Verify the requesting DM and the conversation’s working folder. If you miss the Windows notification, look for the badge next to **Chat** and the request at the top of the page.
-3. Choose the conversation, close the original Claude Code CLI, then approve the connection. The default working folder does not change.
-4. Reply **in the same thread** to continue. Connecting does not run a turn or post past messages to the DM. Later replies may refer to the earlier conversation.
-
-The list includes interactive Claude Code CLI sessions on this PC in trusted folders and their subfolders. If a session is missing, check the working folder and CAB’s trusted-folder settings. Close the original CLI even if it is idle. If the request expires after ten minutes, send a fresh command in the DM. This flow does not support Claude Desktop, sessions on other PCs, group DMs, shared channels, Slack or Discord.
+To connect a conversation started in Claude Code CLI or Codex CLI, send `@bot-name attach` or `!cab attach` as a new message in a one-to-one DM with the bot. After approving on the PC, reply in the same thread. See the [session guide](session-attachment.md#english).
 
 ### Troubleshooting
 

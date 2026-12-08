@@ -219,12 +219,11 @@ Codex App ServerとClaude Codeでは、実行中の依頼へ追加指示を送�
 
 PCでも実行中の出力を確認し、依頼を中断できます。
 
-### Claude Code CLIの会話を続ける（1.2.0）
+### CLIで始めた会話を続ける
 
-- **PCで再開する**：「手動で実行」→「Claude Codeの続きから開く」で、表示されている作業フォルダーの会話を選びます。元のCLIを閉じてから「実行」を押してください。別の場所の会話は「フォルダー変更」から探せます。この操作ではチャットに接続しません。
-- **MattermostのDMで続ける**：許可済みユーザーがBotとの1対1 DMに `@ボット名 attach` または `!cab attach` を新規投稿します。PCのCABで「チャット」→「依頼を確認」を開き、信頼するフォルダー内の会話を選んで接続したら、同じスレッドで続けられます。
+Claude Code CLIとCodex CLIで始めた会話を、CABの「手動で実行」→「CLIの続きから開く」から再開できます。Mattermost・Slack・Discordの1対1 DMから接続を依頼し、PCで確認して続けることもできます。
 
-接続前の確認や、一覧に会話が見つからないときは、[Mattermostの使い方](docs/mattermost-setup.md#既存のclaude-code-cliセッションをdmで続ける120)を参照してください。
+Codexを使うときの設定、各チャットでの返信方法は[既存セッションの使い方](docs/session-attachment.md#日本語)を参照してください。
 
 ## 履歴と利用状況
 
