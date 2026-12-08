@@ -28,6 +28,7 @@ public sealed class PendingRequestNotificationService
     private bool _relayStarted;
     private Action? _openApp;
     private bool _attentionPending;
+    private bool _foregroundAttentionPending;
     private bool _initialized;
     private bool _registered;
     private bool _available;
@@ -84,7 +85,7 @@ public sealed class PendingRequestNotificationService
     {
         if (_shutdown) return;
         _openApp = openApp;
-        if (_attentionPending) RequestAttention();
+        if (_attentionPending) RequestAttention(_foregroundAttentionPending);
     }
 
     // Register must precede GetActivatedEventArgs. Both warm events and startup
@@ -316,7 +317,7 @@ public sealed class PendingRequestNotificationService
         if (args.Arguments.TryGetValue(TestArgument, out string? testAction) && testAction == "open")
         {
             _diagnostics?.Write("notification.test_opened");
-            _dispatcherQueue.TryEnqueue(RequestAttention);
+            _dispatcherQueue.TryEnqueue(() => RequestAttention(foreground: true));
             _startupForwarded.TrySetResult(false);
             return;
         }
@@ -360,7 +361,7 @@ public sealed class PendingRequestNotificationService
             {
                 // Never reinterpret a failed relay as permission to approve in this process.
                 SetStatus(DesktopText.Get("NotificationExpiredOpenApp"));
-                RequestAttention();
+                RequestAttention(foreground: action == "open");
             });
     }
 
@@ -375,6 +376,11 @@ public sealed class PendingRequestNotificationService
             if (_shutdown) return;
             switch (outcome)
             {
+                case PendingNotificationRegistry.Outcome.Opened:
+                    // The open callback already restored/navigated the app. Do not run
+                    // the generic notification route a second time.
+                    NotificationWindowActivation.Present();
+                    break;
                 case PendingNotificationRegistry.Outcome.Completed:
                     RemoveToast(token);
                     SetStatus(DesktopText.Get("NotificationAvailable"));
@@ -386,14 +392,14 @@ public sealed class PendingRequestNotificationService
                     // with its original lifetime; never queue automatic execution.
                     if (entry is not null && entry.ExpiresAt > DateTimeOffset.UtcNow)
                         _manager.Show(BuildNotification(entry.Kind, token, entry.ExpiresAt, entry.AiApprovalBody));
-                    RequestAttention();
+                    RequestAttention(foreground: action == "open");
                     break;
                 case PendingNotificationRegistry.Outcome.Missing:
                 case PendingNotificationRegistry.Outcome.Expired:
                 case PendingNotificationRegistry.Outcome.Unavailable:
                     RemoveToast(token);
                     SetStatus(DesktopText.Get("NotificationExpiredOpenApp"));
-                    RequestAttention();
+                    RequestAttention(foreground: action == "open");
                     break;
             }
         }
@@ -401,15 +407,23 @@ public sealed class PendingRequestNotificationService
         {
             _diagnostics?.Write("activation.failed", token, action, error: error);
             SetStatus(DesktopText.Get("NotificationActionRetryInApp"));
-            RequestAttention();
+            RequestAttention(foreground: action == "open");
         }
     }
 
-    private void RequestAttention()
+    private void RequestAttention(bool foreground)
     {
         if (_shutdown) return;
-        _attentionPending = _openApp is null;
-        _openApp?.Invoke();
+        if (_openApp is not { } openApp)
+        {
+            _attentionPending = true;
+            _foregroundAttentionPending |= foreground;
+            return;
+        }
+        _attentionPending = false;
+        _foregroundAttentionPending = false;
+        openApp();
+        if (foreground) NotificationWindowActivation.Present();
     }
 
     private async Task ExpireAfterAsync(string token, TimeSpan delay)

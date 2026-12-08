@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -47,6 +48,11 @@ internal sealed class NotificationActivationRelay : IDisposable
             using var pipe = new NamedPipeClientStream(".", PipePrefix + ownerId, PipeDirection.InOut,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await pipe.ConnectAsync(deadline.Token).ConfigureAwait(false);
+            // The COM activation may have a temporary foreground grant. Transfer it
+            // to the connected owner before that process tries to present its window.
+            if (action == "open" && OperatingSystem.IsWindows() &&
+                Native.GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var serverPid))
+                Native.AllowSetForegroundWindow(serverPid);
             var frame = new byte[FrameLength];
             frame[0] = 1;
             Encoding.ASCII.GetBytes(token, frame.AsSpan(1, 32));
@@ -129,6 +135,18 @@ internal sealed class NotificationActivationRelay : IDisposable
     private static bool IsPipeFailure(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or OperationCanceledException or
             TimeoutException or ObjectDisposedException or InvalidOperationException;
+
+    private static class Native
+    {
+        [DllImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetNamedPipeServerProcessId(
+            Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool AllowSetForegroundWindow(uint processId);
+    }
 
     public void Dispose()
     {
