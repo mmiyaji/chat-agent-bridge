@@ -70,8 +70,11 @@ public sealed class LocalQwenSessions
             // Never use the initial prompt as a title. Listing text stays on this PC.
             var title = String(row, "customTitle");
             if (title is not null)
+            {
                 title = new string(title.Where(c => !char.IsControl(c) && CharUnicodeInfo.GetUnicodeCategory(c)
                     != UnicodeCategory.Format).Take(96).ToArray()).Trim();
+                if (title.Length > 0 && char.IsHighSurrogate(title[^1])) title = title[..^1];
+            }
             rows.Add(new(id, workPath, filePath, stamp, string.IsNullOrEmpty(title) ? null : title, updated));
         }
         return rows.OrderByDescending(s => s.LastUpdated).ToArray();
@@ -104,22 +107,29 @@ public sealed class LocalQwenSessions
         workPath = filePath = "";
         if (!Path.IsPathFullyQualified(workspace) || !Path.IsPathFullyQualified(transcript) ||
             !ExecutionPolicy.IsWorkspaceTrusted(settings, workspace) || !Directory.Exists(workspace)) return false;
-        var file = new FileInfo(transcript);
+        var fullTranscript = FullPath(transcript);
+        var fullWorkspace = FullPath(workspace);
+        if (OperatingSystem.IsWindows() && (!IsLocalDrive(fullTranscript) || !IsLocalDrive(fullWorkspace))) return false;
+        var file = new FileInfo(fullTranscript);
         if (!PathComparer.Equals(file.Name, id.ToString("D") + ".jsonl") || file.Directory is not { } chats ||
             !PathComparer.Equals(chats.Name, "chats") || chats.Parent?.Parent is not { } projects ||
             !PathComparer.Equals(projects.Name, "projects") || !file.Exists) return false;
         // Reject junctions, symlinks, shares and non-regular files as recording evidence.
-        if (OperatingSystem.IsWindows() && (transcript.StartsWith(@"\\", StringComparison.Ordinal) ||
-            workspace.StartsWith(@"\\", StringComparison.Ordinal))) return false;
         if ((file.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory | FileAttributes.Device)) != 0)
             return false;
         for (var directory = file.Directory; directory is not null; directory = directory.Parent)
             if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) return false;
         for (var directory = new DirectoryInfo(workspace); directory is not null; directory = directory.Parent)
             if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) return false;
-        workPath = FullPath(workspace);
+        workPath = fullWorkspace;
         filePath = file.FullName;
         return true;
+    }
+
+    private static bool IsLocalDrive(string path)
+    {
+        var root = Path.GetPathRoot(path);
+        return root is { Length: 3 } && root[1] == ':' && new DriveInfo(root).DriveType == DriveType.Fixed;
     }
 
     private static async Task<Runtime?> GetRuntimeAsync(BridgeSettings settings, CancellationToken token)
@@ -173,7 +183,16 @@ public sealed class LocalQwenSessions
         {
             var stdout = ReadBoundedAsync(process.StandardOutput, deadline.Token);
             var stderr = ReadBoundedAsync(process.StandardError, deadline.Token);
-            await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token)).ConfigureAwait(false);
+            // Windows pipe reads can remain blocked if a descendant inherited a handle
+            // and the probe parent exited before cancellation could kill its process tree.
+            var completed = Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token));
+            try { await completed.WaitAsync(deadline.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException)
+            {
+                _ = completed.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                throw;
+            }
             if (process.ExitCode != 0 || stdout.Result is null || stderr.Result is null)
                 throw new IOException("Qwen inspection failed or output exceeded bounds.");
             return (stdout.Result, stderr.Result);

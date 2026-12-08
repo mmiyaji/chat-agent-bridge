@@ -115,6 +115,10 @@ public sealed class AgentRunner : IAgentRunner
              !Guid.TryParse(resumedClaude.SessionId, out var returnedId) || returnedId != localResume.Id))
             return new AgentRunResult(false, -1, "", CoreText.Get("LocalClaudeResumeMismatch"));
 
+        if (localQwen is not null && result.Success &&
+            !string.Equals(result.CliSession?.SessionId, localQwen.Id.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            return new AgentRunResult(false, -1, "", CoreText.Get("LocalQwenResumeUnavailable"));
+
         return result with
         {
             Metrics = (result.Metrics ?? new AgentExecutionMetrics()) with

@@ -154,13 +154,15 @@ public static class CliSessionOutputParser
                     _model = String(root, "model");
                     return Activity("ProgressWorking");
                 case "assistant":
-                    return Message(TextContent(Property(Property(root, "message"), "content")), false);
+                    // A resumed Qwen can emit same-ID history. An attached turn exposes only
+                    // its terminal result, never intermediate assistant text.
+                    return _expectedQwenId is not null ? [] : Message(TextContent(Property(Property(root, "message"), "content")), false);
                 case "result":
                     _hasResult = true;
                     _failed |= String(root, "subtype") != "success" || Property(root, "is_error").ValueKind == JsonValueKind.True;
                     if (_failed && Property(root, "error") is { ValueKind: not JsonValueKind.Undefined } failure)
                         _failureGuidance ??= StructuredCliDiagnostics.KnownError(failure.GetRawText());
-                    if (String(root, "result") is { } text) { _message.Clear(); Append(text); }
+                    if ((_expectedQwenId is null || !_failed) && String(root, "result") is { } text) { _message.Clear(); Append(text); }
                     var usage = Property(root, "usage");
                     var input = Counter(usage, "input_tokens");
                     var output = Counter(usage, "output_tokens");

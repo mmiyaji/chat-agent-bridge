@@ -103,7 +103,10 @@ public sealed class LocalQwenSessionTests : IDisposable
         Assert.False(wrong.Success);
         Assert.Empty(wrong.Output);
         Assert.Equal(3, fake.Count);
-        Assert.Equal(_id.ToString("D"), Assert.Single(await store.ListAsync()).SessionId);
+        var after = Assert.Single(await store.ListAsync());
+        Assert.Equal(_id.ToString("D"), after.SessionId);
+        Assert.True(after.HasLocalQwenProvenance());
+        Assert.Equal(SessionStore.LocalQwenMarker, after.AgentArguments);
     }
 
     [Fact]
@@ -118,6 +121,18 @@ public sealed class LocalQwenSessionTests : IDisposable
         Assert.True(bad.TurnFailed);
         Assert.Null(bad.FinalMessage);
         Assert.Null(bad.SessionId);
+    }
+
+    [Fact]
+    public void QwenPreviewDoesNotDisplaySameIdHistoricalAssistantOutput()
+    {
+        using var accumulator = new CliSessionOutputParser.Accumulator(AgentProfile.Qwen, _id.ToString("D"));
+        var replay = JsonSerializer.Serialize(new { type = "assistant", session_id = _id,
+            message = new { content = new[] { new { type = "text", text = "private history" } } } });
+        Assert.Empty(accumulator.AddLine(replay));
+        Assert.Null(accumulator.Snapshot().FinalMessage);
+        accumulator.AddLine(Record(_id));
+        Assert.Equal("text", accumulator.Snapshot().FinalMessage);
     }
 
     private static string Record(Guid id) => JsonSerializer.Serialize(new { type = "result", session_id = id, subtype = "success", result = "text" });
