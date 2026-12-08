@@ -75,7 +75,7 @@ Mattermostでは、利用者ごとの個別DMを依頼受付先として使え�
 
 ## CLIで始めた会話を続ける
 
-「手動で実行」→「CLIの続きから開く」から、Claude Code CLIまたはCodex CLIの会話を再開できます。CodexではCABで「実行中の操作許可・質問を画面で受け取る（Codex専用）」をオンにします。Mattermost・Slack・Discordの1対1 DMから接続する手順も含めて、[既存セッションの使い方](../docs/session-attachment.md#日本語)にまとめています。
+「手動で実行」→「CLIの続きから開く」から、Claude Code CLI・Codex CLIの会話を再開できます。Qwen Code 0.29.6は試用対応です。CABで使っている間は、同じセッションを別のターミナルやスクリプトから開かないでください。CodexではCABで「実行中の操作許可・質問を画面で受け取る（Codex専用）」をオンにします。Mattermost・Slack・Discordの1対1 DMから接続する手順も含めて、[既存セッションの使い方](../docs/session-attachment.md#日本語)にまとめています。
 
 ## 全般
 

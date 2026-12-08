@@ -4,6 +4,8 @@
 
 この機能は、同じWindows PCのターミナルで始めた対話型の **Claude Code CLI** と **Codex CLI** の会話が対象です。CABの「エージェント設定」で使うCLIを選びます。Codexの場合は「実行中の操作許可・質問を画面で受け取る（Codex専用）」をオンにしてください。会話を最初に始めたターミナル側で特別な設定をする必要はありません。
 
+**Qwen Codeの試用対応：** この候補版では、同じPCの **Qwen Code 0.29.6** で記録された会話も選べます。CABは新しい会話を作らず、元のIDと履歴に追記します。元のCLIを閉じ、CABで使っている間は別のターミナルやスクリプトで同じ会話を開かないでください。CABは検出できる起動中のセッションを拒否しますが、Qwen Codeがすべての外部書き込みを止めるわけではありません。実行権限はQwen Codeの設定に従います。
+
 ### PCで再開する
 
 1. CABの **手動で実行 → CLIの続きから開く** で、表示中の作業フォルダーの会話を選びます。見つからなければ「フォルダー変更」で元の作業フォルダーを開きます。
@@ -24,6 +26,8 @@ Mattermost、Slack、DiscordでCABへの個別DMを許可し、依頼するユ�
 ## English
 
 You can resume interactive **Claude Code CLI** or **Codex CLI** conversations started in a terminal on the same Windows PC. Select the CLI in CAB’s agent settings. For Codex, turn on **Review tool permissions and questions on this PC (Codex only)** to enable App Server. The terminal that originally started the conversation does not need special settings.
+
+**Qwen Code preview:** This build can also continue a conversation recorded by **Qwen Code 0.29.6** on the same PC. CAB appends to the original ID and history instead of creating a copy. Close the original CLI and do not open the same session in another terminal or script while CAB is using it. CAB checks for detected running sessions, but Qwen Code cannot lock out every external writer. Execution uses your Qwen Code permission settings.
 
 ### Resume on the PC
 

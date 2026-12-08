@@ -235,7 +235,7 @@ You can also inspect live output and stop a request on the PC.
 
 ### Continue a conversation started in a CLI
 
-Resume a Claude Code CLI or Codex CLI conversation in CAB from **Run manually → Open a CLI session**. You can also request a connection from a one-to-one Mattermost, Slack, or Discord DM and approve it in CAB on the PC.
+Resume a Claude Code CLI or Codex CLI conversation in CAB from **Run manually → Open a CLI session**. Qwen Code 0.29.6 is also available as a preview. You can also request a connection from a one-to-one Mattermost, Slack, or Discord DM and approve it in CAB on the PC.
 
 See the [session guide](docs/session-attachment.md#english) for the Codex setting and how to reply in each chat app.
 

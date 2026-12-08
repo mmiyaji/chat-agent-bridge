@@ -221,7 +221,7 @@ PCでも実行中の出力を確認し、依頼を中断できます。
 
 ### CLIで始めた会話を続ける
 
-Claude Code CLIとCodex CLIで始めた会話を、CABの「手動で実行」→「CLIの続きから開く」から再開できます。Mattermost・Slack・Discordの1対1 DMから接続を依頼し、PCで確認して続けることもできます。
+Claude Code CLIとCodex CLIで始めた会話を、CABの「手動で実行」→「CLIの続きから開く」から再開できます。Qwen Code 0.29.6の既存会話にも試用対応しています。Mattermost・Slack・Discordの1対1 DMから接続を依頼し、PCで確認して続けることもできます。
 
 Codexを使うときの設定、各チャットでの返信方法は[既存セッションの使い方](docs/session-attachment.md#日本語)を参照してください。
 
