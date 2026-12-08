@@ -82,10 +82,7 @@ try {
  } 'manual session title and metadata')
  shot 'manual-claude-picker.png'
  $manualExpand.Collapse()
- $manualDialog=el LocalClaudePicker
- $closeId=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'CloseButton')
- $manualClose=$manualDialog.FindFirst([Windows.Automation.TreeScope]::Descendants,$closeId)
- $manualClose.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+ go CloseButton
  go NavChat;go ConnectMattermost
  [void](waitfor {(Invoke-RestMethod "$endpoint/test/results").connections -eq 1} 'connected')
  send 'attach' 'ui-channel' 'alice' 'not-dm'
