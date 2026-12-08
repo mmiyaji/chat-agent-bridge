@@ -237,12 +237,14 @@ public sealed partial class ChatInboxViewModel : ObservableObject
     public string ConnectionErrorMessage => HasWorkspaceError ? DesktopText.Get("InboxWorkspaceInvalid") :
         HasPermissionsLoadError ? DesktopText.Get("InboxPermissionsUnavailable") : Status;
     public string ConnectionErrorActionLabel => HasWorkspaceError ? DesktopText.Get("InboxChooseWorkingFolder") : MrtText.Get("InboxOpenConnectionSettings.Content");
-    public bool ShowConnectionSummaryStatus => !HasWorkspaceError;
+    public bool ShowConnectionSummaryStatus => !HasWorkspaceError &&
+        (!HasAnyChatProviderReady || _hasRuntimeStatus || IsConnected);
     public string ConnectionSummaryStatus => ShowConnectionSummaryStatus ? Status : "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasKeepAwakeWork)), NotifyCanExecuteChangedFor(nameof(ApproveCommand)), NotifyCanExecuteChangedFor(nameof(RejectCommand)), NotifyCanExecuteChangedFor(nameof(CancelCommand)), NotifyCanExecuteChangedFor(nameof(SendResultCommand)), NotifyCanExecuteChangedFor(nameof(SendAttachmentsCommand))]
     public partial bool IsExecuting { get; set; }
     partial void OnIsExecutingChanged(bool value)
     {
+        NotifyConnectionHeader();
         if (!value) _ = TryReconnectAfterSettingsChangeAsync();
         ReconnectCommand.NotifyCanExecuteChanged();
         ConnectMattermostCommand.NotifyCanExecuteChanged();

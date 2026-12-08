@@ -499,7 +499,7 @@
   <data name="InboxWaitingForRequests" xml:space="preserve"><value>接続すると、許可された利用者からの依頼がここに表示されます。</value></data>
   <data name="InboxNoMatches" xml:space="preserve"><value>条件に一致する会話はありません。検索や状態の絞り込みを変更してください。</value></data>
   <data name="InboxEmptyOfflineHeading" xml:space="preserve"><value>チャットに接続されていません</value></data>
-  <data name="InboxEmptyOfflineDescription" xml:space="preserve"><value>上のSlack、Mattermost、またはDiscordに接続すると、許可されたユーザーからの依頼を受信できます。</value></data>
+  <data name="InboxEmptyOfflineDescription" xml:space="preserve"><value>接続先を設定してチャットサービスに接続すると、許可されたユーザーからの依頼がここに届きます。</value></data>
   <data name="InboxEmptyConnectingHeading" xml:space="preserve"><value>チャットに接続しています</value></data>
   <data name="InboxEmptyConnectingDescription" xml:space="preserve"><value>接続が完了すると、依頼がここに表示されます。</value></data>
   <data name="InboxEmptyWaitingHeading" xml:space="preserve"><value>依頼を待っています</value></data>
@@ -1224,4 +1224,9 @@
   <data name="LocalQwenBusy" xml:space="preserve"><value>選んだQwen Codeセッションが開いています。元のCLIを閉じてからやり直してください。</value></data>
   <data name="LocalQwenUnavailable" xml:space="preserve"><value>Qwen Codeのセッション、作業フォルダー、または稼働状態を確認できませんでした。別のセッションには切り替えません。</value></data>
   <data name="QwenAttachDetails" xml:space="preserve"><value>接続先：{0} の1対1 DM&#10;依頼者：{1}&#10;DM：{2}&#10;既定の作業フォルダー：{3}&#10;使用するCLI：{4}&#10;&#10;表示するのは信頼済みフォルダー内のQwen Code履歴です。過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
+  <data name="InboxConnectionConnectProvider" xml:space="preserve"><value>{0}に接続</value></data>
+  <data name="InboxConnectionMenuSettings" xml:space="preserve"><value>チャット設定</value></data>
+  <data name="InboxConnectionConfigure" xml:space="preserve"><value>接続を設定</value></data>
+  <data name="InboxConnectionManage" xml:space="preserve"><value>接続を管理</value></data>
+  <data name="InboxConnectionProviderConnected" xml:space="preserve"><value>{0}に接続済み</value></data>
 </root>

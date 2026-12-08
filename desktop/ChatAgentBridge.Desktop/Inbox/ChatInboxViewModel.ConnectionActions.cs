@@ -64,6 +64,9 @@ public sealed partial class ChatInboxViewModel
 
     partial void OnIsConnectionActionInProgressChanged(bool value)
     {
+        NotifyConnectionHeader();
+        OnPropertyChanged(nameof(ConnectionLabel));
+        OnPropertyChanged(nameof(ConnectionTone));
         OnPropertyChanged(nameof(ReconnectHint));
         if (!value && !_closing) _ = ProcessPendingPoliciesAsync();
         if (!value) _ = TryReconnectAfterSettingsChangeAsync();
@@ -80,6 +83,7 @@ public sealed partial class ChatInboxViewModel
                 !await ConfirmReconnectAsync(_connectionActionsLifetime.Token))) return;
             if (_closing || IsExecuting || IsConnected) return;
             _lastConnectionProvider = provider;
+            NotifyConnectionHeader();
             OnPropertyChanged(nameof(ReconnectHint));
             await CreateAndConnectAsync(provider);
         }

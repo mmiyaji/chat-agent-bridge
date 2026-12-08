@@ -179,8 +179,6 @@ public sealed partial class ChatInboxPage : Page
 
     private void Page_SizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
     {
-        ConnectionActions.Orientation = e.NewSize.Width >= 860
-            ? Orientation.Horizontal : Orientation.Vertical;
         ViewModel.IsWideLayout = e.NewSize.Width >= SideBySideMinimumWidth;
         if (ViewModel.IsWideLayout)
         {
@@ -302,16 +300,7 @@ public sealed partial class ChatInboxPage : Page
 
     public static Visibility AvatarVisibility(string? path) => string.IsNullOrEmpty(path) ? Visibility.Collapsed : Visibility.Visible;
 
-    public static Visibility ConnectCommandsVisibility(bool wide, bool connected, bool providerReady) =>
-        VisibleWhen(!connected && (wide || providerReady));
-
-    public static Visibility ReconnectVisibility(bool wide, bool connected, bool providerReady) =>
-        VisibleWhen(wide || connected || providerReady);
-
     public static bool ShowConnectionError(bool settingsUsable, bool showError) => settingsUsable && showError;
-
-    public static Visibility ConnectionDetailsVisibility(bool wide, bool connected, bool providerReady, bool repairOnly) =>
-        repairOnly ? Visibility.Collapsed : ReconnectVisibility(wide, connected, providerReady);
 
     private void ConversationPersonPicture_Loaded(object sender, RoutedEventArgs e)
     {

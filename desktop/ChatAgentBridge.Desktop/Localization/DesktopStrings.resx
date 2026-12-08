@@ -500,7 +500,7 @@ Diagnostic code: {1} (HRESULT 0x{2}). Exception messages, stack traces, paths, c
   <data name="InboxWaitingForRequests" xml:space="preserve"><value>Connect above to receive requests from allowed users.</value></data>
   <data name="InboxNoMatches" xml:space="preserve"><value>No conversations match. Change your search or state filter.</value></data>
   <data name="InboxEmptyOfflineHeading" xml:space="preserve"><value>Inbox is disconnected</value></data>
-  <data name="InboxEmptyOfflineDescription" xml:space="preserve"><value>Connect Slack, Mattermost, or Discord above to receive requests from allowed users.</value></data>
+  <data name="InboxEmptyOfflineDescription" xml:space="preserve"><value>Connect a chat service to receive requests from allowed users.</value></data>
   <data name="InboxEmptyConnectingHeading" xml:space="preserve"><value>Connecting to chat</value></data>
   <data name="InboxEmptyConnectingDescription" xml:space="preserve"><value>The inbox will show requests after the connection is ready.</value></data>
   <data name="InboxEmptyWaitingHeading" xml:space="preserve"><value>Waiting for requests</value></data>
@@ -1220,4 +1220,9 @@ After: {2}</value></data>
   <data name="LocalQwenBusy" xml:space="preserve"><value>The selected Qwen Code session is open. Close the original session, then try again.</value></data>
   <data name="LocalQwenUnavailable" xml:space="preserve"><value>Could not verify the Qwen Code session, workspace, or running state. No other session will be used.</value></data>
   <data name="QwenAttachDetails" xml:space="preserve"><value>Destination: {0} one-to-one DM&#10;Requester: {1}&#10;DM: {2}&#10;Default working folder: {3}&#10;CLI: {4}&#10;&#10;CAB lists local Qwen Code history in trusted folders. Past messages are not posted, but future replies may refer to them. Only connect if this recipient may see that information.</value></data>
+  <data name="InboxConnectionConnectProvider" xml:space="preserve"><value>Connect to {0}</value></data>
+  <data name="InboxConnectionMenuSettings" xml:space="preserve"><value>Chat settings</value></data>
+  <data name="InboxConnectionConfigure" xml:space="preserve"><value>Set up connection</value></data>
+  <data name="InboxConnectionManage" xml:space="preserve"><value>Manage connection</value></data>
+  <data name="InboxConnectionProviderConnected" xml:space="preserve"><value>{0} connected</value></data>
 </root>

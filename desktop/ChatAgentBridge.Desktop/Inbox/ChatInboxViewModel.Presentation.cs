@@ -155,14 +155,20 @@ public sealed partial class ChatInboxViewModel
             return provider switch { "slack" => "Slack", "discord" => "Discord", _ => "" };
         }
     }
-    public string ConnectionTone => HasConnectionError ? "error" : IsConnectionConfirmed ? "success" : IsConnected ? "running" : "neutral";
-    public string ConnectionLabel => DesktopText.Get(HasConnectionError ? "InboxConnectionErrorLabel" :
-        IsConnectionConfirmed ? "InboxConnectionReadyLabel" : IsConnected ? "InboxConnectionWorkingLabel" : "InboxConnectionOfflineLabel");
+    public string ConnectionTone => HasConnectionError ? "error" : IsConnectionConfirmed ? "success" : IsConnected || IsConnectionActionInProgress ? "running" : "neutral";
+    public string ConnectionLabel => ConnectionProvider is { } provider && IsConnectionConfirmed && !HasConnectionError
+        ? DesktopText.Get("InboxConnectionProviderConnected", provider switch
+        {
+            "slack" => "Slack", "mattermost" => "Mattermost", "discord" => "Discord", _ => provider
+        })
+        : DesktopText.Get(HasConnectionError ? "InboxConnectionErrorLabel" :
+            IsConnectionConfirmed ? "InboxConnectionReadyLabel" : IsConnected || IsConnectionActionInProgress ? "InboxConnectionWorkingLabel" : "InboxConnectionOfflineLabel");
     public string QueueSummary => DesktopText.Get("InboxQueueSummary",
         Requests.Count(item => item.State == "承認待ち"), Requests.Count(item => item.State == "実行中"));
 
     public void RefreshLocalizedText()
     {
+        RefreshConnectionHeaderText();
         // Only replace the default status while the inbox is still idle. A live
         // connection, request, or runtime message keeps its current meaning.
         if (!_hasRuntimeStatus && !_closing && !IsConnected && !IsExecuting &&
@@ -200,6 +206,7 @@ public sealed partial class ChatInboxViewModel
     {
         if (!value.Equals(DesktopText.Get("InboxDisconnected"), StringComparison.Ordinal))
             _hasRuntimeStatus = true;
+        OnPropertyChanged(nameof(ShowConnectionSummaryStatus));
     }
     private void NotifyConnectionPresentation()
     {
@@ -208,8 +215,9 @@ public sealed partial class ChatInboxViewModel
         OnPropertyChanged(nameof(ConnectionProvider));
         OnPropertyChanged(nameof(ConnectionOverviewTarget));
         OnPropertyChanged(nameof(ConnectionTone));
+        OnPropertyChanged(nameof(ShowConnectionSummaryStatus));
         OnPropertyChanged(nameof(ConnectionLabel));
-        OnPropertyChanged(nameof(ShowConnectionSettingsButton));
+        NotifyConnectionHeader();
         OnPropertyChanged(nameof(ShowChatSetupNotice));
         OnPropertyChanged(nameof(ShowEmptyConversationList));
         OnPropertyChanged(nameof(EmptyConversationHeading));

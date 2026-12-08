@@ -1,11 +1,13 @@
 using ChatAgentBridge.Core;
 using ChatAgentBridge_Desktop.Localization;
+using CommunityToolkit.Mvvm.Input;
 
 namespace ChatAgentBridge_Desktop.Inbox;
 
 public sealed partial class ChatInboxViewModel
 {
     private bool _hasCheckedConnectReadiness;
+    private string? _startupConnectionProvider;
     private bool _isMattermostReadyToConnect;
     private bool _isSlackReadyToConnect;
     private bool _isDiscordReadyToConnect;
@@ -14,7 +16,68 @@ public sealed partial class ChatInboxViewModel
     public bool IsSlackReadyToConnect => _isSlackReadyToConnect;
     public bool IsDiscordReadyToConnect => _isDiscordReadyToConnect;
     public bool HasAnyChatProviderReady => IsMattermostReadyToConnect || IsSlackReadyToConnect || IsDiscordReadyToConnect;
-    public bool ShowConnectionSettingsButton => !IsConnected && !HasConnectionError && !_closing;
+    private string? PrimaryConnectionProvider => InboxConnectionHeader.ChooseProvider(_lastConnectionProvider, _startupConnectionProvider,
+        IsSlackReadyToConnect, IsMattermostReadyToConnect, IsDiscordReadyToConnect);
+
+    private InboxConnectionAction ConnectionHeaderAction => InboxConnectionHeader.ChooseAction(_closing, _hasCheckedConnectReadiness,
+        IsConnected, IsConnectionActionInProgress || IsExecuting, PrimaryConnectionProvider is not null);
+
+    public bool ShowPrimaryConnectionAction => ConnectionHeaderAction == InboxConnectionAction.Connect;
+    public bool ShowManageConnectionAction => ConnectionHeaderAction == InboxConnectionAction.Manage;
+    public bool ShowConfigureConnectionAction => ConnectionHeaderAction == InboxConnectionAction.Configure;
+    public bool ShowAlternativeSlack => IsSlackReadyToConnect && PrimaryConnectionProvider != "slack";
+    public bool ShowAlternativeMattermost => IsMattermostReadyToConnect && PrimaryConnectionProvider != "mattermost";
+    public bool ShowAlternativeDiscord => IsDiscordReadyToConnect && PrimaryConnectionProvider != "discord";
+    public bool HasAlternativeConnection => ShowAlternativeSlack || ShowAlternativeMattermost || ShowAlternativeDiscord;
+
+    public IAsyncRelayCommand? PrimaryConnectionCommand => PrimaryConnectionProvider switch
+    {
+        "slack" => ConnectSlackCommand,
+        "mattermost" => ConnectMattermostCommand,
+        "discord" => ConnectDiscordCommand,
+        _ => null
+    };
+
+    public string PrimaryConnectionLabel => PrimaryConnectionProvider switch
+    {
+        "slack" => SlackConnectLabel,
+        "mattermost" => MattermostConnectLabel,
+        "discord" => DiscordConnectLabel,
+        _ => ""
+    };
+
+    public string SlackConnectLabel => DesktopText.Get("InboxConnectionConnectProvider", "Slack");
+    public string MattermostConnectLabel => DesktopText.Get("InboxConnectionConnectProvider", "Mattermost");
+    public string DiscordConnectLabel => DesktopText.Get("InboxConnectionConnectProvider", "Discord");
+    public string ConnectionMenuSettingsLabel => DesktopText.Get("InboxConnectionMenuSettings");
+    public string ConfigureConnectionLabel => DesktopText.Get("InboxConnectionConfigure");
+    public string ManageConnectionLabel => DesktopText.Get("InboxConnectionManage");
+    public string DisconnectLabel => MrtText.Get("DisconnectChat.Content");
+
+    private void NotifyConnectionHeader()
+    {
+        OnPropertyChanged(nameof(PrimaryConnectionLabel));
+        OnPropertyChanged(nameof(PrimaryConnectionCommand));
+        OnPropertyChanged(nameof(ShowPrimaryConnectionAction));
+        OnPropertyChanged(nameof(ShowManageConnectionAction));
+        OnPropertyChanged(nameof(ShowConfigureConnectionAction));
+        OnPropertyChanged(nameof(ShowAlternativeSlack));
+        OnPropertyChanged(nameof(ShowAlternativeMattermost));
+        OnPropertyChanged(nameof(ShowAlternativeDiscord));
+        OnPropertyChanged(nameof(HasAlternativeConnection));
+    }
+
+    private void RefreshConnectionHeaderText()
+    {
+        OnPropertyChanged(nameof(PrimaryConnectionLabel));
+        OnPropertyChanged(nameof(SlackConnectLabel));
+        OnPropertyChanged(nameof(MattermostConnectLabel));
+        OnPropertyChanged(nameof(DiscordConnectLabel));
+        OnPropertyChanged(nameof(ConnectionMenuSettingsLabel));
+        OnPropertyChanged(nameof(ConfigureConnectionLabel));
+        OnPropertyChanged(nameof(ManageConnectionLabel));
+        OnPropertyChanged(nameof(DisconnectLabel));
+    }
     public bool ShowChatSetupNotice => !IsInitialConversationLoading && _hasCheckedConnectReadiness &&
         Conversations.Count == 0 && !HasConversationPersistenceWarning && !HasAnyChatProviderReady &&
         !IsConnected && !HasConnectionError && !_closing;
@@ -40,6 +103,7 @@ public sealed partial class ChatInboxViewModel
     private void SetConnectReadiness(BridgeSettings? settings)
     {
         _hasCheckedConnectReadiness = settings is not null;
+        _startupConnectionProvider = settings?.AutoConnectProvider;
         _isMattermostReadyToConnect = settings is not null && ChatConnectionReadiness.IsReady(settings, "mattermost");
         _isSlackReadyToConnect = settings is not null && ChatConnectionReadiness.IsReady(settings, "slack");
         _isDiscordReadyToConnect = settings is not null && ChatConnectionReadiness.IsReady(settings, "discord");
@@ -52,7 +116,8 @@ public sealed partial class ChatInboxViewModel
         OnPropertyChanged(nameof(IsSlackReadyToConnect));
         OnPropertyChanged(nameof(IsDiscordReadyToConnect));
         OnPropertyChanged(nameof(HasAnyChatProviderReady));
-        OnPropertyChanged(nameof(ShowConnectionSettingsButton));
+        OnPropertyChanged(nameof(ShowConnectionSummaryStatus));
+        NotifyConnectionHeader();
         OnPropertyChanged(nameof(ShowChatSetupNotice));
         OnPropertyChanged(nameof(MattermostConnectionSetupHint));
         OnPropertyChanged(nameof(SlackConnectionSetupHint));
