@@ -1,5 +1,7 @@
 # TODO
 
+- [ ] CLI既存セッションの対応候補を検証。Copilot・Gemini・Antigravity・Kiro・OpenCodeは、同一会話の排他制御と信頼済み作業先の照合が確認できるまで追加しない。[検証結果](local-cli-attachment-validation.ja.md)。
+
 - [ ] 旧1.2.0候補は公開中止。Codex CLIとClaude Code CLI、Mattermost・Slack・Discordの1対1 DMに対応する別ブランチで検証。旧Store下書きは未提出のまま保留。審査・push・サイト公開を行わない。
 
 - [ ] 1.1.4 公開候補: チャット設定の案内・復旧と狭い画面の操作、ポータブル更新の復旧を検証し、公開の承認を待つ。CLI セッション連携の試作は対象外。
