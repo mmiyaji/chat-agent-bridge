@@ -40,6 +40,9 @@ public sealed class SessionAgentRunner
         if (existing is { } imported && imported.HasLocalClaudeProvenance() &&
             !SessionStore.IsLocalClaudeChatBindingValid(imported, key, settings))
             return new AgentRunResult(false, -1, "", CoreText.Get("LocalClaudeResumeUnavailable"));
+        if (existing is { } qwen && qwen.HasLocalQwenProvenance() &&
+            !SessionStore.IsLocalQwenChatBindingValid(qwen, key, settings))
+            return new AgentRunResult(false, -1, "", CoreText.Get("LocalQwenResumeUnavailable"));
         prompt = await _store.PrepareHandoffPromptAsync(key, prompt, cancellationToken).ConfigureAwait(false);
         if (existing?.AgentPermissionMode is not null)
             settings = settings with { AgentPermissionMode = existing.AgentPermissionMode };
@@ -184,7 +187,8 @@ public sealed class SessionAgentRunner
             throw new InvalidOperationException("The selected workspace is outside the configured trusted workspace roots.");
         var executable = NormalizeExecutableIdentity(AgentProfile.ResolveEffectiveExecutable(settings), workspace);
         if (existing is not null && (!SamePath(existing.WorkspaceRoot, workspace) ||
-            !SameExecutable(existing.AgentExecutable, executable) || existing.AgentArguments != marker))
+            !SameExecutable(existing.AgentExecutable, executable) ||
+            existing.AgentArguments != (existing.HasLocalQwenProvenance() ? SessionStore.LocalQwenMarker : marker)))
             throw new InvalidOperationException("The saved agent session is bound to different provider settings, workspace, or executable. Detach the session before changing its settings.");
 
         var effective = settings with
@@ -195,9 +199,22 @@ public sealed class SessionAgentRunner
             AuthorizedCliSessionId = existing is null ? null : Guid.Parse(existing.SessionId).ToString("D")
         };
         _ = AgentProfile.BuildInvocation(effective);
+        if (existing is { } attached && attached.HasLocalQwenProvenance())
+        {
+            if (!SessionStore.IsLocalQwenChatBindingValid(attached, key, effective))
+                return new AgentRunResult(false, -1, "", CoreText.Get("LocalQwenResumeUnavailable"));
+            options = (options ?? new AppServerRunOptions()) with
+            {
+                LocalQwenResume = new(Guid.Parse(attached.SessionId), attached.WorkspaceRoot, attached.LocalQwenTranscript!,
+                    attached.LocalQwenRuntime!, null, attached.UpdatedAt)
+            };
+        }
         var result = options is null ? await _runner.RunAsync(effective, prompt, progress, cancellationToken).ConfigureAwait(false)
             : await _runner.RunWithOptionsAsync(effective, prompt, options with { Progress = progress }, cancellationToken).ConfigureAwait(false);
-        var output = result.CliSession ?? CliSessionOutputParser.Parse(result.Output, provider);
+        var qwenExpected = existing?.HasLocalQwenProvenance() == true ? effective.AuthorizedCliSessionId : null;
+        var output = result.CliSession ?? CliSessionOutputParser.Parse(result.Output, provider, qwenExpected);
+        if (qwenExpected is not null && result.Success && !string.Equals(qwenExpected, output.SessionId, StringComparison.OrdinalIgnoreCase))
+            return new AgentRunResult(false, -1, "", CoreText.Get("LocalQwenResumeUnavailable"));
         result = result with { CliSession = output, Output = output.FinalMessage ?? "", Usage = result.Usage ?? output.Usage };
         if (output.Provider != provider || !Guid.TryParse(output.SessionId, out var sessionId))
             return result.Success ? FailClosed(result, "The CLI did not confirm a valid session id; the saved binding was retained.") : result;

@@ -91,11 +91,23 @@ public sealed class AgentRunner : IAgentRunner
             // Only change the session target; use the same permission policy as a new manual run.
             settings = settings with { AgentArguments = $"--resume {localResume.Id:D}" };
         }
+        var localQwen = options?.LocalQwenResume;
+        if (localQwen is not null)
+        {
+            if (provider != AgentProfile.Qwen || settings.AgentMode != "exec" ||
+                !LocalQwenSessions.SamePath(localQwen.Workspace, workspace))
+                return new AgentRunResult(false, -1, "", CoreText.Get("LocalQwenResumeUnavailable"));
+            var available = await new LocalQwenSessions().CheckAsync(settings, localQwen, cancellationToken).ConfigureAwait(false);
+            if (available != ClaudeCode.LocalClaudeAvailability.Ready)
+                return new AgentRunResult(false, -1, "", CoreText.Get(available == ClaudeCode.LocalClaudeAvailability.InUse
+                    ? "LocalQwenResumeInUse" : "LocalQwenResumeUnavailable"));
+            settings = settings with { AuthorizedCliSessionId = localQwen.Id.ToString("D") };
+        }
         var result = AgentProfile.GetExecutionKind(provider) switch
         {
             AgentProfile.ExecutionKind.KimiAcp => await KimiAcpRunner.RunAsync(settings, workspace, prompt, options, progress, cancellationToken).ConfigureAwait(false),
             AgentProfile.ExecutionKind.MuseExec => await MuseExecRunner.RunAsync(settings, workspace, prompt, progress, cancellationToken).ConfigureAwait(false),
-            AgentProfile.ExecutionKind.Process => await RunLockedAsync(settings, workspace, prompt, progress, activeTurnChanged, cancellationToken).ConfigureAwait(false),
+            AgentProfile.ExecutionKind.Process => await RunLockedAsync(settings, workspace, prompt, progress, activeTurnChanged, cancellationToken, guardQwenOutput: localQwen is not null).ConfigureAwait(false),
             _ => throw new InvalidOperationException("The configured execution adapter is not supported.")
         };
         if (localResume is not null && result.Success &&
@@ -114,7 +126,8 @@ public sealed class AgentRunner : IAgentRunner
     }
 
     private static async Task<AgentRunResult> RunLockedAsync(BridgeSettings settings, string workspace, string prompt,
-        IProgress<AgentRunProgress>? progress, Action<IActiveAgentTurn?>? activeTurnChanged, CancellationToken cancellationToken)
+        IProgress<AgentRunProgress>? progress, Action<IActiveAgentTurn?>? activeTurnChanged, CancellationToken cancellationToken,
+        bool guardQwenOutput = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -198,7 +211,7 @@ public sealed class AgentRunner : IAgentRunner
         var stdout = ReadBoundedAsync(process.StandardOutput, MaxCapturedCharacters,
             invocation.Provider == AgentProfile.Codex, invocation.Provider == AgentProfile.Claude, progress,
             structuredCli ? invocation.Provider : null,
-            null);
+            guardQwenOutput ? settings.AuthorizedCliSessionId : null);
         var stderr = ReadBoundedTextAsync(process.StandardError, MaxCapturedCharacters, structuredCli ? null : progress);
         try
         {

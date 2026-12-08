@@ -1067,6 +1067,10 @@ public sealed partial class ChatInboxViewModel : ObservableObject
             if (binding is { } codexAttach && codexAttach.HasLocalCodexProvenance() &&
                 (!item.Request.IsDirectMessage || !SessionStore.IsLocalCodexChatBindingValid(codexAttach, key, effectiveSettings)))
                 throw new InvalidOperationException(DesktopText.Get("ClaudeAttachUnavailable"));
+            if (binding is { } qwenAttach && qwenAttach.HasLocalQwenProvenance() &&
+                (!item.Request.IsDirectMessage || item.Request.GuildId is not null ||
+                 !SessionStore.IsLocalQwenChatBindingValid(qwenAttach, key, effectiveSettings)))
+                throw new InvalidOperationException(DesktopText.Get("LocalQwenUnavailable"));
             item.EffectiveSettings = effectiveSettings;
             item.ApprovalPreviewSettings = effectiveSettings;
             item.IsApprovalPreviewUnavailable = false;

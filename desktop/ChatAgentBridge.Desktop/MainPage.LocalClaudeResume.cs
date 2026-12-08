@@ -17,7 +17,13 @@ public sealed partial class MainPage
         if (_localClaudePickerOpen || !ViewModel.CanSelectLocalClaudeResume || ViewModel.PersistedSettings is not { } settings)
             return;
         _localClaudePickerOpen = true;
-        var useCodex = AgentProfile.ResolveProvider(settings) == AgentProfile.Codex;
+        var provider = AgentProfile.ResolveProvider(settings);
+        string Key(string suffix) => (provider switch
+        {
+            AgentProfile.Codex => "LocalCodex",
+            AgentProfile.Qwen => "LocalQwen",
+            _ => "LocalClaude"
+        }) + suffix;
         SuspendChatConnectTipForLocalPicker();
         try
         {
@@ -50,12 +56,12 @@ public sealed partial class MainPage
                 IsClosable = false,
                 Severity = InfoBarSeverity.Warning,
                 Title = DesktopText.Get("LocalClaudeWarningTitle"),
-                Message = DesktopText.Get(useCodex ? "LocalCodexWarningBody" : "LocalClaudeWarningBody")
+                Message = DesktopText.Get(Key("WarningBody"))
             };
             AutomationProperties.SetAutomationId(warning, "LocalClaudeWarning");
             var closed = new CheckBox
             {
-                Content = new TextBlock { Text = DesktopText.Get(useCodex ? "LocalCodexClosed" : "LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = DesktopText.Get(Key("Closed")), TextWrapping = TextWrapping.Wrap },
                 IsEnabled = sessions.Count > 0
             };
             AutomationProperties.SetAutomationId(closed, "LocalClaudeClosed");
@@ -66,13 +72,13 @@ public sealed partial class MainPage
                 feedback.Text = message;
                 feedback.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             }
-            if (sessions.Count == 0) SetFeedback(DesktopText.Get(useCodex ? "LocalCodexEmpty" : "LocalClaudeEmpty"));
+            if (sessions.Count == 0) SetFeedback(DesktopText.Get(Key("Empty")));
 
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
                 RequestedTheme = App.Appearance.RequestedTheme,
-                Title = DesktopText.Get(useCodex ? "LocalCodexTitle" : "LocalClaudeTitle"),
+                Title = DesktopText.Get(Key("Title")),
                 PrimaryButtonText = DesktopText.Get("LocalClaudeChoose"),
                 CloseButtonText = DesktopText.Get("LocalClaudeClose"),
                 SecondaryButtonText = DesktopText.Get("LocalClaudeChangeFolder"),
@@ -86,7 +92,7 @@ public sealed partial class MainPage
                         Spacing = 12,
                         Children =
                         {
-                            new TextBlock { Text = DesktopText.Get(useCodex ? "LocalCodexUse" : "LocalClaudeUse"), TextWrapping = TextWrapping.Wrap },
+                            new TextBlock { Text = DesktopText.Get(Key("Use")), TextWrapping = TextWrapping.Wrap },
                             workspace, choices, feedback, warning, closed
                         }
                     }
@@ -97,7 +103,7 @@ public sealed partial class MainPage
             choices.SelectionChanged += (_, _) => { closed.IsChecked = false; SetFeedback(""); Refresh(); };
             closed.Checked += (_, _) => Refresh();
             closed.Unchecked += (_, _) => Refresh();
-            if ((ViewModel.LocalClaudeResume?.Id ?? ViewModel.LocalCodexResume?.Id) is { } selectedId)
+            if ((ViewModel.LocalClaudeResume?.Id ?? ViewModel.LocalCodexResume?.Id ?? ViewModel.LocalQwenResume?.Id) is { } selectedId)
             {
                 for (var index = 0; index < sessions.Count; index++)
                 {
@@ -117,11 +123,11 @@ public sealed partial class MainPage
                     var availability = await ViewModel.SelectLocalSessionResumeAsync(sessions[choices.SelectedIndex]);
                     if (availability == LocalClaudeAvailability.Ready) { e.Cancel = false; return; }
                     SetFeedback(DesktopText.Get(availability == LocalClaudeAvailability.InUse
-                        ? (useCodex ? "LocalCodexBusy" : "LocalClaudeBusy")
-                        : (useCodex ? "LocalCodexUnavailable" : "LocalClaudeUnavailable")));
+                        ? (Key("Busy"))
+                        : (Key("Unavailable"))));
                     closed.IsChecked = false;
                 }
-                catch { SetFeedback(DesktopText.Get(useCodex ? "LocalCodexUnavailable" : "LocalClaudeUnavailable")); closed.IsChecked = false; }
+                catch { SetFeedback(DesktopText.Get(Key("Unavailable"))); closed.IsChecked = false; }
                 finally
                 {
                     choices.IsEnabled = closed.IsEnabled = sessions.Count > 0;
@@ -137,8 +143,8 @@ public sealed partial class MainPage
                 await new ContentDialog
                 {
                     XamlRoot = root, RequestedTheme = App.Appearance.RequestedTheme,
-                    Title = DesktopText.Get(useCodex ? "LocalCodexTitle" : "LocalClaudeTitle"),
-                    Content = DesktopText.Get(useCodex ? "LocalCodexUnavailable" : "LocalClaudeUnavailable"),
+                    Title = DesktopText.Get(Key("Title")),
+                    Content = DesktopText.Get(Key("Unavailable")),
                     CloseButtonText = DesktopText.Get("LocalClaudeClose")
                 }.ShowAsync();
         }
@@ -149,5 +155,6 @@ public sealed partial class MainPage
     {
         ViewModel.LocalClaudeResume = null;
         ViewModel.LocalCodexResume = null;
+        ViewModel.LocalQwenResume = null;
     }
 }

@@ -146,4 +146,6 @@
   <data name="LocalClaudeResumeUnavailable" xml:space="preserve"><value>Could not verify the Claude Code session or whether its terminal has closed. Select it again after closing the original CLI.</value></data>
   <data name="LocalClaudeResumeInUse" xml:space="preserve"><value>This session is still open in Claude Code. Close the original CLI before continuing here.</value></data>
   <data name="LocalClaudeResumeMismatch" xml:space="preserve"><value>Claude Code did not confirm the selected session ID. No new session will be used as a fallback.</value></data>
+  <data name="LocalQwenResumeUnavailable" xml:space="preserve"><value>Could not verify the selected Qwen Code 0.29.6 session, workspace, or terminal state. No different session will be used.</value></data>
+  <data name="LocalQwenResumeInUse" xml:space="preserve"><value>Close the original Qwen Code session before continuing it in CAB.</value></data>
 </root>

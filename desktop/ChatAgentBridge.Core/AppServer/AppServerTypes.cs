@@ -36,7 +36,8 @@ public sealed record AppServerRunOptions(
     IProgress<AgentRunProgress>? Progress = null,
     Action<IActiveAgentTurn?>? ActiveTurnChanged = null,
     ClaudeCode.LocalClaudeSession? LocalClaudeResume = null,
-    LocalCodexSession? LocalCodexResume = null);
+    LocalCodexSession? LocalCodexResume = null,
+    LocalQwenSession? LocalQwenResume = null);
 
 public interface IActiveAgentTurn
 {

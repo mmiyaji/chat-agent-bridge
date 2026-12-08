@@ -146,4 +146,6 @@
   <data name="LocalClaudeResumeUnavailable" xml:space="preserve"><value>Claude Codeのセッションまたは元のCLIの終了を確認できませんでした。元のCLIを閉じてから、セッションを選び直してください。</value></data>
   <data name="LocalClaudeResumeInUse" xml:space="preserve"><value>このセッションはClaude Codeで開いています。元のCLIを閉じてから続けてください。</value></data>
   <data name="LocalClaudeResumeMismatch" xml:space="preserve"><value>Claude Codeが選んだセッションIDを確認できませんでした。別のセッションに切り替えての再実行は行いません。</value></data>
+  <data name="LocalQwenResumeUnavailable" xml:space="preserve"><value>Qwen Code 0.29.6のセッション、作業フォルダー、または元のCLIの状態を確認できませんでした。別のセッションでは実行しません。</value></data>
+  <data name="LocalQwenResumeInUse" xml:space="preserve"><value>CABで続ける前に、元のQwen Codeセッションを閉じてください。</value></data>
 </root>

@@ -44,6 +44,7 @@ public static class CliSessionOutputParser
     internal sealed class Accumulator : IDisposable
     {
         private readonly string _provider;
+        private readonly Guid? _expectedQwenId;
         private readonly StringBuilder _message = new();
         private string? _sessionId;
         private string? _model;
@@ -69,6 +70,8 @@ public static class CliSessionOutputParser
             if (!AgentProfile.IsBasicCliProvider(provider)) throw new ArgumentException("Unsupported structured CLI provider.", nameof(provider));
             _provider = provider;
             if (provider == AgentProfile.Kimi && authorizedSessionId is not null) Bind(authorizedSessionId);
+            if (provider == AgentProfile.Qwen && authorizedSessionId is not null)
+                _expectedQwenId = Guid.ParseExact(authorizedSessionId, "D");
         }
 
         internal bool Truncated => _truncated;
@@ -118,7 +121,7 @@ public static class CliSessionOutputParser
         internal CliSessionOutput Snapshot()
         {
             var invalid = _invalid || _sessionId is null;
-            var message = _message.Length == 0 ? null : _message.ToString();
+            var message = _message.Length == 0 || invalid && _expectedQwenId is not null ? null : _message.ToString();
             if (_deniedActions.Count > 0)
             {
                 // The CLI reports success after auto-denying tools it could not prompt for; tell the user why nothing changed.
@@ -134,7 +137,17 @@ public static class CliSessionOutputParser
             if (_hasResult) { Invalidate(); return []; }
             // Subagent messages must not rebind or complete the parent conversation.
             if (Property(root, "parent_tool_use_id").ValueKind == JsonValueKind.String) return [];
-            if (String(root, "session_id") is { } id) Bind(id);
+            var id = String(root, "session_id");
+            if (_expectedQwenId is { } expected)
+            {
+                if (_invalid) return [];
+                if (!Guid.TryParseExact(id, "D", out var actual) || actual != expected)
+                {
+                    Invalidate();
+                    return [];
+                }
+            }
+            if (id is not null) Bind(id);
             switch (String(root, "type"))
             {
                 case "system" when String(root, "subtype") is "session_start" or "init":

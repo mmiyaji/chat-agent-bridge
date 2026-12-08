@@ -774,4 +774,5 @@ AIの操作権限: {8}</value>
   <data name="ChatResultModeLoadFailed" xml:space="preserve"><value>settings.json の「{0}」（ChatResultMode）が無効です。設定フォルダーでこの項目を修正し、再読み込みしてください。</value></data>
   <data name="LocalClaudeSelected" xml:space="preserve"><value>Claude Codeの続き：{0}</value></data>
   <data name="LocalCodexSelected" xml:space="preserve"><value>Codex CLIの続き：{0}</value></data>
+  <data name="LocalQwenSelected" xml:space="preserve"><value>Qwen Codeの続き：{0}</value></data>
 </root>

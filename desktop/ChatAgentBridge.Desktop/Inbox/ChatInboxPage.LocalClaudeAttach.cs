@@ -42,13 +42,16 @@ public sealed partial class ChatInboxPage
                     ViewModel.LocalClaudeAttachError = DesktopText.Get(errorKey ?? "ClaudeAttachUnavailable");
                 return;
             }
-            var useCodex = AgentProfile.ResolveProvider(current) == AgentProfile.Codex;
+            var provider = AgentProfile.ResolveProvider(current);
             var timeLeft = pending.ExpiresAt - DateTimeOffset.UtcNow;
             if (timeLeft <= TimeSpan.Zero) return;
             using var listDeadline = new CancellationTokenSource(timeLeft);
-            var sessions = useCodex
-                ? (await new LocalCodexSessions().ListTrustedAsync(current, listDeadline.Token)).Select(LocalSessionChoice.FromCodex).ToArray()
-                : await Task.Run(() => LocalClaudeSessions.ListTrusted(current).Select(LocalSessionChoice.FromClaude).ToArray(), listDeadline.Token);
+            var sessions = provider switch
+            {
+                AgentProfile.Codex => (await new LocalCodexSessions().ListTrustedAsync(current, listDeadline.Token)).Select(LocalSessionChoice.FromCodex).ToArray(),
+                AgentProfile.Qwen => (await new LocalQwenSessions().ListTrustedAsync(current, listDeadline.Token)).Select(LocalSessionChoice.FromQwen).ToArray(),
+                _ => await Task.Run(() => LocalClaudeSessions.ListTrusted(current).Select(LocalSessionChoice.FromClaude).ToArray(), listDeadline.Token)
+            };
             var requester = string.IsNullOrWhiteSpace(pending.Chat.UserDisplayName) ? pending.Chat.UserId
                 : $"{pending.Chat.UserDisplayName} ({pending.Chat.UserId})";
             if (!ReferenceEquals(ViewModel.LocalClaudeAttach, pending)) return;
@@ -65,25 +68,32 @@ public sealed partial class ChatInboxPage
             selectedFolderPanel.Children.Add(selectedFolder);
             var closed = new CheckBox
             {
-                Content = new TextBlock { Text = DesktopText.Get(useCodex ? "LocalCodexClosed" : "LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = DesktopText.Get(provider switch
+                {
+                    AgentProfile.Codex => "LocalCodexClosed", AgentProfile.Qwen => "LocalQwenClosed", _ => "LocalClaudeClosed"
+                }), TextWrapping = TextWrapping.Wrap },
                 IsEnabled = sessions.Length != 0
             };
             AutomationProperties.SetAutomationId(closed, "ClaudeAttachClosed");
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
-            if (sessions.Length == 0) error.Text = DesktopText.Get("ClaudeAttachNoInteractiveSession");
+            if (sessions.Length == 0) error.Text = DesktopText.Get(provider == AgentProfile.Qwen
+                ? "LocalQwenEmpty" : "ClaudeAttachNoInteractiveSession");
             var body = new StackPanel { Spacing = 12 };
             body.Children.Add(new TextBlock
             {
-                Text = DesktopText.Get("ClaudeAttachDetails", pending.Chat.Provider switch
+                Text = DesktopText.Get(provider == AgentProfile.Qwen ? "QwenAttachDetails" : "ClaudeAttachDetails", pending.Chat.Provider switch
                 {
                     "mattermost" => "Mattermost", "slack" => "Slack", "discord" => "Discord", _ => ""
                 }, requester, pending.Chat.ChannelId, current.WorkspaceRoot,
-                useCodex ? "Codex CLI" : "Claude Code CLI"),
+                provider switch { AgentProfile.Codex => "Codex CLI", AgentProfile.Qwen => "Qwen Code", _ => "Claude Code CLI" }),
                 TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
             body.Children.Add(choices);
             body.Children.Add(selectedFolderPanel);
+            if (provider == AgentProfile.Qwen)
+                body.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning,
+                    Message = DesktopText.Get("LocalQwenWarningBody") });
             body.Children.Add(closed);
             body.Children.Add(error);
             var dialog = new ContentDialog

@@ -10,6 +10,7 @@ public sealed partial class SessionStore
     // A distinct marker keeps older CAB builds from resuming a binding without the local guards.
     internal const string LocalClaudeMarker = "claude-local-dm-v1";
     internal const string LocalCodexMarker = "codex-local-dm-v1";
+    internal const string LocalQwenMarker = "qwen-local-dm-v1";
 
     // This is called only by the local PC confirmation, never by a chat command.
     public Task<bool> TryAttachLocalClaudeAsync(SessionKey key, BridgeSettings settings, LocalClaudeSession session,
@@ -43,6 +44,23 @@ public sealed partial class SessionStore
             executable => new(key, session.Workspace, executable, LocalCodexMarker,
                 session.Id.ToString("D"), DateTimeOffset.UtcNow, LocalCodexConfig: session.ConfigDirectory,
                 LocalCodexConnection: LocalChatConnectionStamp(key.Provider, settings)), cancellationToken);
+    }
+
+    public Task<bool> TryAttachLocalQwenAsync(SessionKey key, BridgeSettings settings, LocalQwenSession session,
+        DateTimeOffset expiresAt, CancellationToken cancellationToken = default)
+        => TryAttachLocalQwenAsync(key, settings, session, expiresAt, new LocalQwenSessions().CheckAsync, cancellationToken);
+
+    internal Task<bool> TryAttachLocalQwenAsync(SessionKey key, BridgeSettings settings, LocalQwenSession session,
+        DateTimeOffset expiresAt, Func<BridgeSettings, LocalQwenSession, CancellationToken, Task<LocalClaudeAvailability>> check,
+        CancellationToken cancellationToken = default)
+    {
+        if (!CanUseLocalQwenChat(key, settings)) return Task.FromResult(false);
+        return TryAttachLocalSessionAsync(key, settings, session.Id, session.Workspace, expiresAt,
+            async token => await check(settings, session, token).ConfigureAwait(false) == LocalClaudeAvailability.Ready,
+            executable => new(key, session.Workspace, executable, LocalQwenMarker,
+                session.Id.ToString("D"), DateTimeOffset.UtcNow, LocalQwenTranscript: session.TranscriptPath,
+                LocalQwenRuntime: session.RuntimeStamp, LocalQwenConnection: LocalChatConnectionStamp(key.Provider, settings)),
+            cancellationToken);
     }
 
     private Task<bool> TryAttachLocalSessionAsync(SessionKey key, BridgeSettings settings, Guid id, string workspace,
@@ -94,7 +112,7 @@ public sealed partial class SessionStore
         CanUseLocalChatScope(key, settings);
 
     public static bool CanUseLocalSessionChat(SessionKey key, BridgeSettings settings) =>
-        CanUseLocalClaudeChat(key, settings) || CanUseLocalCodexChat(key, settings);
+        CanUseLocalClaudeChat(key, settings) || CanUseLocalCodexChat(key, settings) || CanUseLocalQwenChat(key, settings);
 
     // The caller must additionally verify the transport's positive one-to-one DM classification.
     private static bool CanUseLocalChatScope(SessionKey key, BridgeSettings settings)
@@ -117,6 +135,15 @@ public sealed partial class SessionStore
     public static bool IsLocalCodexChatBindingValid(SessionBinding binding, SessionKey key, BridgeSettings settings) =>
         binding.Key == key && binding.AgentArguments == LocalCodexMarker && binding.LocalCodexConfig is not null &&
         CanUseLocalCodexChat(key, settings) && binding.LocalCodexConnection == LocalChatConnectionStamp(key.Provider, settings);
+
+    private static bool CanUseLocalQwenChat(SessionKey key, BridgeSettings settings) =>
+        settings.AgentMode == "exec" && AgentProfile.ResolveProvider(settings) == AgentProfile.Qwen &&
+        ExecutionPolicy.NormalizePermissionMode(settings.AgentPermissionMode) == "inherit" && CanUseLocalChatScope(key, settings);
+
+    public static bool IsLocalQwenChatBindingValid(SessionBinding binding, SessionKey key, BridgeSettings settings) =>
+        binding.Key == key && binding.AgentArguments == LocalQwenMarker && binding.LocalQwenTranscript is { Length: > 0 } &&
+        binding.LocalQwenRuntime is { Length: 64 } runtime && runtime.All(Uri.IsHexDigit) && CanUseLocalQwenChat(key, settings) &&
+        binding.LocalQwenConnection == LocalChatConnectionStamp(key.Provider, settings);
 
     private static string? LocalChatCredential(string provider, BridgeSettings settings) => provider switch
     {

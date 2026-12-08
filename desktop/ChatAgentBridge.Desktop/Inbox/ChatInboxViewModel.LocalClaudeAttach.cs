@@ -126,6 +126,7 @@ public sealed partial class ChatInboxViewModel
         {
             { Claude: { } claude } => _sessions.TryAttachLocalClaudeAsync(pending.Key, current, claude, pending.ExpiresAt, token),
             { Codex: { } codex } => _sessions.TryAttachLocalCodexAsync(pending.Key, current, codex, pending.ExpiresAt, token),
+            { Qwen: { } qwen } => _sessions.TryAttachLocalQwenAsync(pending.Key, current, qwen, pending.ExpiresAt, token),
             _ => Task.FromResult(false)
         });
 

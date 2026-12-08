@@ -1,3 +1,4 @@
+using ChatAgentBridge.Core;
 using ChatAgentBridge.Core.AppServer;
 using ChatAgentBridge.Core.ClaudeCode;
 using ChatAgentBridge_Desktop.Localization;
@@ -8,10 +9,13 @@ using Microsoft.UI.Xaml.Controls;
 namespace ChatAgentBridge_Desktop;
 
 internal sealed record LocalSessionChoice(Guid Id, string Workspace, string? Title, DateTimeOffset LastUpdated,
-    LocalClaudeSession? Claude = null, LocalCodexSession? Codex = null)
+    LocalClaudeSession? Claude = null, LocalCodexSession? Codex = null, LocalQwenSession? Qwen = null)
 {
     internal static LocalSessionChoice FromClaude(LocalClaudeSession session) =>
         new(session.Id, session.Workspace, session.Title, session.LastUpdated, Claude: session);
+
+    internal static LocalSessionChoice FromQwen(LocalQwenSession session) =>
+        new(session.Id, session.Workspace, session.Title, session.LastUpdated, Qwen: session);
 
     internal static LocalSessionChoice FromCodex(LocalCodexSession session) =>
         new(session.Id, session.Workspace, session.Title, session.LastUpdated, Codex: session);

@@ -21,11 +21,17 @@ public sealed record SessionBinding(
     string? LocalClaudeConfig = null,
     string? LocalClaudeConnection = null,
     string? LocalCodexConfig = null,
-    string? LocalCodexConnection = null)
+    string? LocalCodexConnection = null,
+    string? LocalQwenTranscript = null,
+    string? LocalQwenRuntime = null,
+    string? LocalQwenConnection = null)
 {
     public bool HasLocalClaudeProvenance() => AgentArguments == SessionStore.LocalClaudeMarker ||
         LocalClaudeConfig is not null || LocalClaudeConnection is not null;
 
     public bool HasLocalCodexProvenance() => AgentArguments == SessionStore.LocalCodexMarker ||
         LocalCodexConfig is not null || LocalCodexConnection is not null;
+
+    public bool HasLocalQwenProvenance() => AgentArguments == SessionStore.LocalQwenMarker ||
+        LocalQwenTranscript is not null || LocalQwenRuntime is not null || LocalQwenConnection is not null;
 }

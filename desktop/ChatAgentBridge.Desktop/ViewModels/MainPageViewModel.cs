@@ -698,6 +698,7 @@ public partial class MainPageViewModel : ObservableObject
         var promptSnapshot = Prompt;
         var claudeResumeSnapshot = LocalClaudeResume;
         var codexResumeSnapshot = LocalCodexResume;
+        var qwenResumeSnapshot = LocalQwenResume;
         // Execute the persisted projection even if a delayed picker/catalog callback
         // changes an editor after navigation to the workbench.
         var settingsSnapshot = _settings;
@@ -806,7 +807,7 @@ public partial class MainPageViewModel : ObservableObject
                     }
                     else result = await _agentRunner.RunWithOptionsAsync(settingsSnapshot, promptSnapshot,
                         new AppServerRunOptions(ApprovalHandler: ServerApprovalHandler, InputHandler: ServerInputHandler, Progress: progress,
-                            LocalClaudeResume: claudeResumeSnapshot), runCancellation.Token);
+                            LocalClaudeResume: claudeResumeSnapshot, LocalQwenResume: qwenResumeSnapshot), runCancellation.Token);
                 }
                 finally { LiveOutput.Finish(); }
                 exitCode = result.ExitCode;

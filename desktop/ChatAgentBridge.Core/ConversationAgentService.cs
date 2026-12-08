@@ -44,6 +44,7 @@ public sealed class ConversationAgentService(SessionStore sessions, AgentConnect
     {
         if (binding.AgentArguments is "app-server" or "exec --json -" or SessionStore.LocalCodexMarker) return AgentProfile.Codex;
         if (binding.AgentArguments is "claude-stream-json-v1" or SessionStore.LocalClaudeMarker) return AgentProfile.Claude;
+        if (binding.AgentArguments == SessionStore.LocalQwenMarker) return AgentProfile.Qwen;
         foreach (var provider in new[] { AgentProfile.Gemini, AgentProfile.GitHubCopilot, AgentProfile.Antigravity, AgentProfile.Kiro, AgentProfile.Qwen, AgentProfile.Kimi, AgentProfile.Muse })
         {
             var prefix = CliSessionMarker(provider) + ":";

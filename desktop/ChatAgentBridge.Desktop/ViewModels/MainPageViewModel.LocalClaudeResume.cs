@@ -18,15 +18,21 @@ public partial class MainPageViewModel
     [NotifyPropertyChangedFor(nameof(LocalClaudeResumeSummary))]
     public partial LocalCodexSession? LocalCodexResume { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLocalClaudeResume))]
+    [NotifyPropertyChangedFor(nameof(LocalClaudeResumeSummary))]
+    public partial LocalQwenSession? LocalQwenResume { get; set; }
+
     public bool ShowLocalClaudeResume => _settings is { } settings &&
         (settings.AgentMode, AgentProfile.ResolveProvider(settings)) is
-            ("exec", AgentProfile.Claude) or ("app-server", AgentProfile.Codex);
+            ("exec", AgentProfile.Claude) or ("app-server", AgentProfile.Codex) or ("exec", AgentProfile.Qwen);
 
     public bool CanSelectLocalClaudeResume => ShowLocalClaudeResume && CanRun();
-    public bool HasLocalClaudeResume => LocalClaudeResume is not null || LocalCodexResume is not null;
+    public bool HasLocalClaudeResume => LocalClaudeResume is not null || LocalCodexResume is not null || LocalQwenResume is not null;
     public string LocalClaudeResumeSummary => LocalClaudeResume is { } session
         ? ViewModelText.Get("LocalClaudeSelected", session.Title ?? session.Id.ToString("D")[..8])
-        : LocalCodexResume is { } codex ? ViewModelText.Get("LocalCodexSelected", codex.Title ?? codex.Id.ToString("D")[..8]) : "";
+        : LocalCodexResume is { } codex ? ViewModelText.Get("LocalCodexSelected", codex.Title ?? codex.Id.ToString("D")[..8])
+        : LocalQwenResume is { } qwen ? ViewModelText.Get("LocalQwenSelected", qwen.Title ?? qwen.Id.ToString("D")[..8]) : "";
 
     internal async Task<IReadOnlyList<LocalSessionChoice>> LoadLocalSessionChoicesAsync()
     {
@@ -37,6 +43,11 @@ public partial class MainPageViewModel
         {
             return (await new LocalCodexSessions().ListTrustedAsync(settings))
                 .Where(s => SameLocalClaudeWorkspace(workspace, s.Workspace)).Select(LocalSessionChoice.FromCodex).ToArray();
+        }
+        if (AgentProfile.ResolveProvider(settings) == AgentProfile.Qwen)
+        {
+            return (await new LocalQwenSessions().ListTrustedAsync(settings)).Where(s => SameLocalClaudeWorkspace(workspace, s.Workspace))
+                .Select(LocalSessionChoice.FromQwen).ToArray();
         }
         return await Task.Run(() => LocalClaudeSessions.List(workspace).Select(LocalSessionChoice.FromClaude).ToArray());
     }
@@ -49,6 +60,8 @@ public partial class MainPageViewModel
         var provider = AgentProfile.ResolveProvider(settings);
         var availability = choice switch
         {
+            { Qwen: { } qwen } when provider == AgentProfile.Qwen =>
+                await new LocalQwenSessions().CheckAsync(settings, qwen),
             { Claude: { } claude } when provider == AgentProfile.Claude =>
                 await Task.Run(() => LocalClaudeSessions.Check(claude)),
             { Codex: { } codex } when provider == AgentProfile.Codex =>
@@ -66,6 +79,7 @@ public partial class MainPageViewModel
                 return LocalClaudeAvailability.NotFound;
             LocalClaudeResume = choice.Claude;
             LocalCodexResume = choice.Codex;
+            LocalQwenResume = choice.Qwen;
         }
         return availability;
     }
@@ -81,6 +95,7 @@ public partial class MainPageViewModel
     {
         LocalClaudeResume = null;
         LocalCodexResume = null;
+        LocalQwenResume = null;
         OnPropertyChanged(nameof(ShowLocalClaudeResume));
         OnPropertyChanged(nameof(CanSelectLocalClaudeResume));
     }

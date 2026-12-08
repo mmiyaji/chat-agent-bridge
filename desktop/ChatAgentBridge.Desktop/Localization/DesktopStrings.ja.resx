@@ -1216,4 +1216,12 @@
   <data name="LocalCodexUse" xml:space="preserve"><value>会話を選んだあと、続きの依頼を書いて「実行」を押します。チャットには接続しません。</value></data>
   <data name="LocalCodexBusy" xml:space="preserve"><value>元のCodex CLIを閉じてからお試しください。</value></data>
   <data name="LocalCodexUnavailable" xml:space="preserve"><value>このCodexセッションを利用できません。作業フォルダーと元のCLIを確認してください。</value></data>
+  <data name="LocalQwenWarningBody" xml:space="preserve"><value>CABの会話は元の履歴に追記します。CABで使っている間は、元のCLIを閉じたままにし、別の端末やスクリプトで同じセッションを開かないでください。CABは起動中のCLIを確認しますが、ほかのすべての書き込みを止めることはできません。</value></data>
+  <data name="LocalQwenClosed" xml:space="preserve"><value>元のQwen Codeセッションを閉じました。CABで使っている間は別の場所で開きません。</value></data>
+  <data name="LocalQwenEmpty" xml:space="preserve"><value>信頼済みの作業フォルダーにQwen Code 0.29.6の履歴が見つかりません。CLIのバージョンと作業フォルダーを確認してください。</value></data>
+  <data name="LocalQwenTitle" xml:space="preserve"><value>Qwen Codeの続きから開く（試用）</value></data>
+  <data name="LocalQwenUse" xml:space="preserve"><value>Qwen Code 0.29.6で記録したセッションを選びます。同じセッションをQwen Codeの権限設定で再開します。</value></data>
+  <data name="LocalQwenBusy" xml:space="preserve"><value>選んだQwen Codeセッションが開いています。元のCLIを閉じてからやり直してください。</value></data>
+  <data name="LocalQwenUnavailable" xml:space="preserve"><value>Qwen Codeのセッション、作業フォルダー、または稼働状態を確認できませんでした。別のセッションには切り替えません。</value></data>
+  <data name="QwenAttachDetails" xml:space="preserve"><value>接続先：{0} の1対1 DM&#10;依頼者：{1}&#10;DM：{2}&#10;既定の作業フォルダー：{3}&#10;使用するCLI：{4}&#10;&#10;表示するのは信頼済みフォルダー内のQwen Code履歴です。過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
 </root>
