@@ -525,7 +525,7 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
         var isThreadReply = !string.IsNullOrWhiteSpace(post.RootId) &&
             !string.Equals(post.RootId, post.Id, StringComparison.Ordinal);
         if (!TryGetTriggeredText(post.Message, currentUsername, allowPlainThreadReplies, isThreadReply, out var text,
-                isDirectMessage && !isThreadReply)) return null;
+                isDirectMessage && !isThreadReply, allowMentionAttach: isDirectMessage)) return null;
         var files = ReadIncomingFileIds(post.FileIds, out var filesError);
         return new ChatRequest("mattermost", post.ChannelId, threadId, post.UserId, text, post.Id)
         {
@@ -600,7 +600,7 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
         ChatSessionScope.Create("mattermost", request.ChannelId, request.ThreadId, request.UserId, settings.MattermostServerUrl);
 
     private static bool TryGetTriggeredText(string message, string? currentUsername, bool allowPlainThreadReplies,
-        bool isThreadReply, out string text, bool allowPlainTopLevel = false)
+        bool isThreadReply, out string text, bool allowPlainTopLevel = false, bool allowMentionAttach = false)
     {
         text = string.Empty;
         if (HasTrigger(message))
@@ -621,6 +621,13 @@ public sealed partial class MattermostWebSocketTransport : IChatTransport, IChat
                 {
                     text = message[mention.Length..].Trim();
                     if (text.Length == 0) return false;
+                    // Map only an explicit mention of this bot in a verified one-to-one DM.
+                    // The ordinary attach command still checks the sender, root post, and expiry.
+                    if (allowMentionAttach && text.Equals("attach", StringComparison.OrdinalIgnoreCase))
+                    {
+                        text = "!cab attach";
+                        return true;
+                    }
                     if (HasTrigger(text))
                     {
                         if (!AgentChatCommand.TryParse(text.Trim(), out _) && !ChatControlCommand.IsAttachCommand(text)) text = text[Trigger.Length..].Trim();

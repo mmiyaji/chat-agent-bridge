@@ -66,6 +66,35 @@ public sealed class MattermostDirectMessagePolicyTests
             guildId: null, isDirectMessage: true));
     }
 
+    [Theory]
+    [InlineData("@cab-bot attach", true, "allowed-user", "", ChatControlCommandKind.Attach)]
+    [InlineData("@CAB-BOT ATTACH", true, "allowed-user", "", ChatControlCommandKind.Attach)]
+    [InlineData("@cab-bot attach", true, "allowed-user", "original-post", ChatControlCommandKind.Attach)]
+    [InlineData("@cab-bot !cab attach", true, "allowed-user", "", ChatControlCommandKind.Attach)]
+    [InlineData("!cab attach", true, "allowed-user", "", ChatControlCommandKind.Attach)]
+    [InlineData("attach", true, "allowed-user", "", ChatControlCommandKind.None)]
+    [InlineData("@someone-else attach", true, "allowed-user", "", ChatControlCommandKind.None)]
+    [InlineData("@cab-bot attach more", true, "allowed-user", "", ChatControlCommandKind.None)]
+    [InlineData("@cab-bot attach", false, "allowed-user", "", ChatControlCommandKind.None)]
+    [InlineData("@cab-bot attach", true, "blocked-user", "", ChatControlCommandKind.Attach)]
+    public async Task Attach_mention_is_only_normalized_for_this_bot_in_a_verified_direct_message(
+        string message, bool direct, string sender, string rootId, ChatControlCommandKind expected)
+    {
+        using var directory = new TemporaryDirectory();
+        var settings = new BridgeSettings { MattermostServerUrl = "https://chat.example.test",
+            MattermostAllowDirectMessages = true, MattermostAllowedUserIds = "allowed-user" };
+        var json = System.Text.Json.JsonSerializer.Serialize(new { id = "post-1", channel_id = "chat-channel",
+            user_id = sender, message, root_id = rootId });
+
+        var candidate = await MattermostWebSocketTransport.ResolvePostCandidateAsync(json, settings, "bot-user", "cab-bot",
+            new SessionStore(directory.Path), new MattermostContinuationTracker(), isDirectMessage: direct);
+
+        Assert.NotNull(candidate);
+        Assert.Equal(expected, ChatControlCommand.Parse(candidate.Request.Text).Kind);
+        Assert.Equal(sender != "allowed-user", candidate.Request.IsAccessRequest);
+        Assert.Equal(rootId.Length == 0 ? candidate.Request.MessageId : rootId, candidate.Request.ThreadId);
+    }
+
     private sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory() => Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cab-mm-dm-" + Guid.NewGuid().ToString("N"));
