@@ -35,6 +35,7 @@ try {
  json consent.json @{PolicyVersion='2026-10-20.2';AcceptedAtUtc=[DateTimeOffset]::UtcNow.ToString('O')}
  json language.json @{Language='en'}
  json appearance.json @{Theme='light'}
+ json background.json @{CloseBehavior='AskEveryTime'}
  json portable-update.json @{SchemaVersion=1;AutomaticChecksEnabled=$false}
  $s=[Diagnostics.ProcessStartInfo]::new($exe)
  $s.WorkingDirectory=$root
@@ -128,6 +129,18 @@ try {
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'expire-attach' '' $true ([DateTimeOffset]::UtcNow.AddMinutes(-10).AddSeconds(8).ToUnixTimeMilliseconds())
  [void](waitfor {attach-badge} 'badge for soon-to-expire request' 5)
  [void](waitfor {!(attach-badge)} 'badge clears on expiry' 15)
+ send '@cc-agent-bot attach' 'ui-dm' 'alice' 'settings-change-attach' '' $true
+ [void](waitfor {attach-badge} 'pending attach before settings change')
+ $savedSettings=Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json
+ $savedSettings.TrustedWorkspaceRoots=$work + [Environment]::NewLine + (Join-Path $work 'additional-test-root')
+ json settings.json $savedSettings
+ go ClaudeAttachReviewButton
+ [void](waitfor { $hint=el ClaudeAttachReviewError; if($hint -and !$hint.Current.IsOffscreen -and $hint.Current.Name -like '*Settings or permissions changed*'){$hint} } 'inline settings-changed reason')
+ assert (!(el ClaudeAttachSessionList)) 'Changing trusted roots allowed an old request to open'
+ go ClaudeAttachDismissButton
+ [void](waitfor {!(attach-badge)} 'invalidated request dismissed')
+ $savedSettings.TrustedWorkspaceRoots=$work
+ json settings.json $savedSettings
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'window-close-attach' '' $true
  [void](waitfor {attach-badge} 'pending attach before window close')
  go ClaudeAttachReviewButton
@@ -136,7 +149,7 @@ try {
  [void](waitfor {el WindowCloseConfirmation} 'window close confirmation after review was dismissed')
  assert (!(el ClaudeAttachSessionList)) 'Session review is still open on the same window'
  assert (attach-badge) 'Closing the selector unexpectedly accepted or rejected the request'
- 'PASS: mention command and pending badge; approval, dismissal, and expiry; unauthorized and shared chat rejected; explicit PC consent; exact session resumes in its own DM thread; private metadata not shared.'
+ 'PASS: mention command, pending badge, approval, dismissal, expiry, inline settings-change reason, title-bar close, unauthorized and shared chat rejected, exact session resumed; private metadata remained local.'
 }
 catch { if($hw) { shot 'failure.png' }; throw }
 finally {

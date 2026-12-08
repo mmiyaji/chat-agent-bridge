@@ -94,7 +94,7 @@ public sealed class TrayService : IDisposable
                 return;
             }
             finally { _closingLocalClaudeReview = false; }
-            if (_disposed || _allowClose || _exitTask is not null || _window.IsPortableUpdateLoading) return;
+            if (_disposed || _allowClose || _native.SessionEnding || _exitTask is not null || _window.IsPortableUpdateLoading) return;
         }
         switch (CloseBehavior)
         {

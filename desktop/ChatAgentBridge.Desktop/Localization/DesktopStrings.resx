@@ -1182,6 +1182,11 @@ After: {2}</value></data>
   <data name="LocalClaudeSessionMetadata" xml:space="preserve"><value>Updated {0} · ID {1}</value></data>
   <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>Use !cab attach in a one-to-one Mattermost DM with CAB.</value></data>
   <data name="ClaudeAttachUnavailable" xml:space="preserve"><value>The request or session is unavailable. Check the current trusted working folder, close the original CLI, and try again.</value></data>
+  <data name="ClaudeAttachReviewExpired" xml:space="preserve"><value>This request is no longer pending. Send a new attach request in the DM.</value></data>
+  <data name="ClaudeAttachReviewConnection" xml:space="preserve"><value>Wait until Mattermost is connected, then try again.</value></data>
+  <data name="ClaudeAttachReviewBusy" xml:space="preserve"><value>Wait for the current run to finish, then review this request.</value></data>
+  <data name="ClaudeAttachReviewSettingsChanged" xml:space="preserve"><value>Settings or permissions changed after this request. Dismiss it and send a new request in the DM.</value></data>
+  <data name="ClaudeAttachReviewWorkspace" xml:space="preserve"><value>The current working folder is not trusted. Check it in Agent settings, then send a new request.</value></data>
   <data name="ClaudeAttachWaiting" xml:space="preserve"><value>A connection request is awaiting review in CAB on the PC. Nothing has run.</value></data>
   <data name="ClaudeAttachExisting" xml:space="preserve"><value>This thread already has a conversation. Send !cab attach as a new message in the DM.</value></data>
   <data name="ClaudeAttachQueued" xml:space="preserve"><value>Open CAB on the PC to choose a Claude Code session. The request expires in 10 minutes. After connecting, reply in this same thread.</value></data>

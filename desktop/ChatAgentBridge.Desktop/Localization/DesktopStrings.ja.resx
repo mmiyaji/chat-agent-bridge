@@ -1186,6 +1186,11 @@
   <data name="LocalClaudeSessionMetadata" xml:space="preserve"><value>更新 {0} · ID {1}</value></data>
   <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>CABとの1対1のMattermost DMで !cab attach を使ってください。</value></data>
   <data name="ClaudeAttachUnavailable" xml:space="preserve"><value>依頼またはセッションを利用できません。現在の作業フォルダーの許可を確認し、元のCLIを閉じてからお試しください。</value></data>
+  <data name="ClaudeAttachReviewExpired" xml:space="preserve"><value>この依頼は終了しています。DMから新しい接続依頼を送ってください。</value></data>
+  <data name="ClaudeAttachReviewConnection" xml:space="preserve"><value>Mattermostの接続が完了してから、もう一度お試しください。</value></data>
+  <data name="ClaudeAttachReviewBusy" xml:space="preserve"><value>実行中の処理が終わってから、この依頼を確認してください。</value></data>
+  <data name="ClaudeAttachReviewSettingsChanged" xml:space="preserve"><value>依頼後に設定または許可範囲が変わりました。この依頼を却下し、DMから新しい依頼を送ってください。</value></data>
+  <data name="ClaudeAttachReviewWorkspace" xml:space="preserve"><value>現在の作業フォルダーが許可されていません。「エージェント設定」で確認し、DMから新しい依頼を送ってください。</value></data>
   <data name="ClaudeAttachWaiting" xml:space="preserve"><value>PCのCABで接続の確認を待っています。まだ実行していません。</value></data>
   <data name="ClaudeAttachExisting" xml:space="preserve"><value>このスレッドには既存の会話があります。DMで新しいメッセージとして !cab attach を送ってください。</value></data>
   <data name="ClaudeAttachQueued" xml:space="preserve"><value>PCのCABで接続するClaude Codeセッションを選んでください。依頼は10分で失効します。接続後は、このスレッド内で返信してください。</value></data>

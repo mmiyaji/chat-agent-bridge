@@ -379,7 +379,7 @@ public sealed class PendingRequestNotificationService
                 case PendingNotificationRegistry.Outcome.Opened:
                     // The open callback already restored/navigated the app. Do not run
                     // the generic notification route a second time.
-                    NotificationWindowActivation.Present();
+                    PresentNotificationWindow();
                     break;
                 case PendingNotificationRegistry.Outcome.Completed:
                     RemoveToast(token);
@@ -423,7 +423,13 @@ public sealed class PendingRequestNotificationService
         _attentionPending = false;
         _foregroundAttentionPending = false;
         openApp();
-        if (foreground) NotificationWindowActivation.Present();
+        if (foreground) PresentNotificationWindow();
+    }
+
+    private void PresentNotificationWindow()
+    {
+        var outcome = NotificationWindowActivation.Present();
+        _diagnostics?.Write("notification.foreground", outcome: outcome);
     }
 
     private async Task ExpireAfterAsync(string token, TimeSpan delay)

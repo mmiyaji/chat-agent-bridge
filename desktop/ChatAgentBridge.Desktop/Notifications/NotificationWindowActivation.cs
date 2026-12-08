@@ -4,15 +4,16 @@ namespace ChatAgentBridge_Desktop.Notifications;
 
 internal static class NotificationWindowActivation
 {
-    public static void Present()
+    public static string Present()
     {
         // The owner route restores/activates its WinUI window first. Request normal
         // Windows foreground activation; if denied, signal via the taskbar instead
         // of moving focus with input injection or changing topmost state.
-        if (App.Window is not { } window || !window.AppWindow.IsVisible) return;
+        if (App.Window is not { } window || !window.AppWindow.IsVisible) return "window-unavailable";
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
-        if (handle == 0 || GetForegroundWindow() == handle || SetForegroundWindow(handle) ||
-            GetForegroundWindow() == handle) return;
+        if (handle == 0) return "window-unavailable";
+        if (GetForegroundWindow() == handle || SetForegroundWindow(handle) ||
+            GetForegroundWindow() == handle) return "foreground";
 
         var flash = new FlashInfo
         {
@@ -22,6 +23,7 @@ internal static class NotificationWindowActivation
             Count = 3
         };
         FlashWindowEx(ref flash);
+        return "taskbar-flash-requested";
     }
 
     [StructLayout(LayoutKind.Sequential)]

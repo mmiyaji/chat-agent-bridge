@@ -19,6 +19,12 @@ public sealed partial class ChatInboxViewModel
     [ObservableProperty]
     public partial bool HasLocalClaudeAttach { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLocalClaudeAttachError))]
+    public partial string LocalClaudeAttachError { get; set; } = "";
+
+    public bool HasLocalClaudeAttachError => LocalClaudeAttachError.Length > 0;
+
     private async Task QueueLocalClaudeAttachAsync(IChatTransport transport, BridgeSettings received,
         ChatRequest request, CancellationToken token)
     {
@@ -61,6 +67,7 @@ public sealed partial class ChatInboxViewModel
         if (_localClaudeAttach is { } active && DateTimeOffset.UtcNow < active.ExpiresAt) return;
         var pending = new LocalClaudeAttachRequest(transport, received, request, key, expiresAt);
         _localClaudeAttach = pending;
+        LocalClaudeAttachError = "";
         HasLocalClaudeAttach = true;
         LocalClaudeAttachRequested?.Invoke();
         _ = ExpireLocalClaudeAttachAsync(pending, _connection?.Token ?? token);
@@ -87,18 +94,25 @@ public sealed partial class ChatInboxViewModel
         if (!ReferenceEquals(_localClaudeAttach, pending)) return;
         _localClaudeAttach = null;
         HasLocalClaudeAttach = false;
+        LocalClaudeAttachError = "";
     }
 
     internal async Task<BridgeSettings?> ResolveLocalClaudeAttachAsync(LocalClaudeAttachRequest pending,
-        CancellationToken token)
+        CancellationToken token) => (await InspectLocalClaudeAttachAsync(pending, token)).Settings;
+
+    internal async Task<(BridgeSettings? Settings, string? ErrorKey)> InspectLocalClaudeAttachAsync(
+        LocalClaudeAttachRequest pending, CancellationToken token)
     {
-        if (!ReferenceEquals(_localClaudeAttach, pending) || DateTimeOffset.UtcNow >= pending.ExpiresAt ||
-            !IsConnectionConfirmed || IsExecuting || IsConnectionActionInProgress) return null;
+        string? CurrentBlocker() => !ReferenceEquals(_localClaudeAttach, pending) || DateTimeOffset.UtcNow >= pending.ExpiresAt
+            ? "ClaudeAttachReviewExpired" : !IsConnectionConfirmed || IsConnectionActionInProgress
+                ? "ClaudeAttachReviewConnection" : IsExecuting ? "ClaudeAttachReviewBusy" : null;
+        if (CurrentBlocker() is { } early) return (null, early);
         var current = await _store.LoadAsync(token);
-        return ReferenceEquals(_localClaudeAttach, pending) && DateTimeOffset.UtcNow < pending.ExpiresAt &&
-            CanHandleControl(pending.Transport, pending.Received, pending.Chat, current) &&
-            SessionStore.CanUseLocalClaudeChat(pending.Key, current) &&
-            ExecutionPolicy.IsWorkspaceTrusted(current, current.WorkspaceRoot) ? current : null;
+        if (CurrentBlocker() is { } late) return (null, late);
+        if (!CanHandleControl(pending.Transport, pending.Received, pending.Chat, current) ||
+            !SessionStore.CanUseLocalClaudeChat(pending.Key, current)) return (null, "ClaudeAttachReviewSettingsChanged");
+        return ExecutionPolicy.IsWorkspaceTrusted(current, current.WorkspaceRoot)
+            ? (current, null) : (null, "ClaudeAttachReviewWorkspace");
     }
 
     internal async Task<bool> ApproveLocalClaudeAttachAsync(LocalClaudeAttachRequest pending, LocalClaudeSession session)

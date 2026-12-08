@@ -32,8 +32,14 @@ public sealed partial class ChatInboxPage
         _reviewingLocalClaude = true;
         try
         {
-            var current = await ViewModel.ResolveLocalClaudeAttachAsync(pending, CancellationToken.None);
-            if (current is null) { ViewModel.Status = DesktopText.Get("ClaudeAttachUnavailable"); return; }
+            ViewModel.LocalClaudeAttachError = "";
+            var (current, errorKey) = await ViewModel.InspectLocalClaudeAttachAsync(pending, CancellationToken.None);
+            if (current is null)
+            {
+                if (ReferenceEquals(ViewModel.LocalClaudeAttach, pending))
+                    ViewModel.LocalClaudeAttachError = DesktopText.Get(errorKey ?? "ClaudeAttachUnavailable");
+                return;
+            }
             var sessions = await Task.Run(() => LocalClaudeSessions.List(current.WorkspaceRoot).Where(s => s.IsInteractiveTerminal).ToArray());
             var requester = string.IsNullOrWhiteSpace(pending.Chat.UserDisplayName) ? pending.Chat.UserId
                 : $"{pending.Chat.UserDisplayName} ({pending.Chat.UserId})";
@@ -120,7 +126,11 @@ public sealed partial class ChatInboxPage
             try { await dialogClosed; }
             finally { App.Tray.DismissLocalClaudeReviewAsync = null; }
         }
-        catch (Exception) { ViewModel.Status = DesktopText.Get("ClaudeAttachUnavailable"); }
+        catch (Exception)
+        {
+            if (ReferenceEquals(ViewModel.LocalClaudeAttach, pending))
+                ViewModel.LocalClaudeAttachError = DesktopText.Get("ClaudeAttachUnavailable");
+        }
         finally { _reviewingLocalClaude = false; }
     }
 }

@@ -65,9 +65,15 @@
             </StackPanel.ChildrenTransitions>
             <InfoBar IsOpen="{x:Bind ViewModel.HasLocalClaudeAttach, Mode=OneWay}" IsClosable="False"
                      x:Uid="ClaudeAttachNotice" Severity="Informational" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ClaudeAttachNotice">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Click="ReviewLocalClaudeAttach_Click" x:Uid="ClaudeAttachReviewButton" AutomationProperties.AutomationId="ClaudeAttachReviewButton" />
-                    <Button Click="DismissLocalClaudeAttach_Click" x:Uid="ClaudeAttachDismissButton" AutomationProperties.AutomationId="ClaudeAttachDismissButton" />
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Click="ReviewLocalClaudeAttach_Click" x:Uid="ClaudeAttachReviewButton" AutomationProperties.AutomationId="ClaudeAttachReviewButton" />
+                        <Button Click="DismissLocalClaudeAttach_Click" x:Uid="ClaudeAttachDismissButton" AutomationProperties.AutomationId="ClaudeAttachDismissButton" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.LocalClaudeAttachError, Mode=OneWay}" TextWrapping="Wrap"
+                               Visibility="{x:Bind inbox:ChatInboxPage.VisibleWhen(ViewModel.HasLocalClaudeAttachError), Mode=OneWay}"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ClaudeAttachReviewError" />
                 </StackPanel>
             </InfoBar>
             <InfoBar IsOpen="{x:Bind ViewModel.ShowPendingApprovalNotice, Mode=OneWay}" IsClosable="False" Severity="Warning"
