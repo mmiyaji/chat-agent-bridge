@@ -104,6 +104,10 @@ try {
  $items=replies
  assert (@($items|Where-Object {$_.message -like '*CAB private synthetic*' -or $_.message -like "*$work*" -or $_.message -like "*$id*"}).Count -eq 0) 'Private session metadata reached chat'
  assert (@($items|Where-Object {$_.message -like '*claude-e2e: resumed*' -and $_.root_id -eq 'attach-root' -and $_.channel_id -eq 'ui-dm'}).Count -eq 1) 'Result posted to incorrect conversation'
+ send 'separate new DM message' 'ui-dm' 'alice' 'new-top-level' '' $true
+ [void](waitfor {replies|Where-Object message -like '*claude-e2e: new*'} 'top-level DM starts a separate conversation' 35)
+ $latest=Get-Content (Join-Path $data sessions.json) -Raw | ConvertFrom-Json
+ assert (@($latest.Bindings|Where-Object {$_.Key.ThreadId -eq 'new-top-level' -and $_.SessionId -ne $id}).Count -eq 1) 'New top-level message reused the imported session'
  'PASS: unauthorized and shared chat rejected; explicit PC consent; pending messages do not run; exact session resumes in its own DM thread; private metadata not shared.'
 }
 catch { if($hw) { shot 'failure.png' }; throw }
