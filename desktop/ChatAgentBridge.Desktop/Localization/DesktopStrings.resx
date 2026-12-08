@@ -1173,6 +1173,7 @@ After: {2}</value></data>
   <data name="LocalClaudeEmpty" xml:space="preserve"><value>No saved sessions were found in this working folder.</value></data>
   <data name="LocalClaudeBusy" xml:space="preserve"><value>That session is still open. Close it, then check the box and try again.</value></data>
   <data name="LocalClaudeUnavailable" xml:space="preserve"><value>CAB cannot verify that the session is available. Close the original CLI and reopen this list. If it persists, check the working folder and Claude Code configuration.</value></data>
+  <data name="LocalClaudeChangeFolder" xml:space="preserve"><value>Change folder</value></data>
   <data name="LocalClaudeWorkspace" xml:space="preserve"><value>Working folder</value></data>
   <data name="LocalClaudeWorkspaceAccessible" xml:space="preserve"><value>Working folder: {0}</value></data>
   <data name="LocalClaudeListPlaceholder" xml:space="preserve"><value>Select a session</value></data>

@@ -480,7 +480,7 @@
                                     <StackPanel Spacing="12">
                                         <StackPanel Spacing="8" AutomationProperties.AutomationId="WorkspaceCard">
                                             <TextBox x:Name="WorkspaceRootInput" Text="{x:Bind ViewModel.WorkspaceRoot, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"  AutomationProperties.AutomationId="WorkspaceRoot"   x:Uid="WorkspaceRoot" />
-                                            <Button  Click="BrowseWorkspace_Click" HorizontalAlignment="Left" AutomationProperties.AutomationId="BrowseWorkspace"  x:Uid="BrowseWorkspace" />
+                                            <Button x:Name="BrowseWorkspaceButton" Click="BrowseWorkspace_Click" HorizontalAlignment="Left" AutomationProperties.AutomationId="BrowseWorkspace"  x:Uid="BrowseWorkspace" />
                                             <TextBlock  TextWrapping="Wrap"  AutomationProperties.AutomationId="chatAgentBridgeDesktopMainPageTextBlock016" x:Uid="chatAgentBridgeDesktopMainPageTextBlock016" />
                                         </StackPanel>
                                         <ComboBox  SelectedValuePath="Tag" SelectedValue="{x:Bind ViewModel.AgentProvider, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="AgentProvider"  x:Uid="AgentProvider">
@@ -541,9 +541,9 @@
                                                 <TextBlock  Style="{StaticResource BodyStrongTextBlockStyle}"  AutomationProperties.AutomationId="chatAgentBridgeDesktopMainPageTextBlock025" x:Uid="chatAgentBridgeDesktopMainPageTextBlock025" />
                                                 <TextBlock  TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="chatAgentBridgeDesktopMainPageTextBlock026" x:Uid="chatAgentBridgeDesktopMainPageTextBlock026" />
                                                 <TextBox  Text="{x:Bind ViewModel.TrustedWorkspaceRoots, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="180" AutomationProperties.AutomationId="TrustedWorkspaceRoots"  x:Uid="TrustedWorkspaceRoots" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <StackPanel Spacing="8">
                                                     <Button Click="ChooseTrustedFolder_Click" IsEnabled="{x:Bind ViewModel.CanStartTrustedFolderPick, Mode=OneWay}" HorizontalAlignment="Left" AutomationProperties.AutomationId="ChooseTrustedFolder" x:Uid="ChooseTrustedFolder" />
-                                                    <Button Click="AddCurrentWorkspaceTrustedFolder_Click" IsEnabled="{x:Bind ViewModel.CanStartTrustedFolderPick, Mode=OneWay}" HorizontalAlignment="Left" AutomationProperties.AutomationId="AddCurrentWorkspaceTrustedFolder" x:Uid="AddCurrentWorkspaceTrustedFolder" />
+                                                    <Button x:Name="AddCurrentWorkspaceTrustedFolderButton" Click="AddCurrentWorkspaceTrustedFolder_Click" IsEnabled="{x:Bind ViewModel.CanStartTrustedFolderPick, Mode=OneWay}" HorizontalAlignment="Left" AutomationProperties.AutomationId="AddCurrentWorkspaceTrustedFolder" x:Uid="AddCurrentWorkspaceTrustedFolder" />
                                                 </StackPanel>
                                                 <TextBlock Text="{x:Bind ViewModel.TrustedFolderStatus, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="TrustedFolderStatus" />
                                             </StackPanel>

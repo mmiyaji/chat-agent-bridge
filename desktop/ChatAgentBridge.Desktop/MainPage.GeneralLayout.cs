@@ -37,9 +37,11 @@ public sealed partial class MainPage
         });
     }
 
-    private async void OpenInboxWorkspaceSettings()
+    private async void OpenInboxWorkspaceSettings() => await PickWorkspaceFromSettingsAsync("chat");
+
+    private async Task PickWorkspaceFromSettingsAsync(string sourcePage)
     {
-        if (_openingInboxWorkspace || !IsChatSelected || !ViewModel.IsSettingsLoaded) return;
+        if (_openingInboxWorkspace || _selectedNavigationTag != sourcePage || !ViewModel.IsSettingsLoaded) return;
         _openingInboxWorkspace = true;
         try
         {
@@ -62,7 +64,8 @@ public sealed partial class MainPage
                 VerticalAlignmentRatio = 0.2,
                 AnimationDesired = false
             });
-            WorkspaceRootInput.Focus(FocusState.Keyboard);
+            // A native picker selection is a committed edit, not text still being typed.
+            BrowseWorkspaceButton.Focus(FocusState.Programmatic);
             await PickWorkspaceAsync();
         }
         catch (Exception)

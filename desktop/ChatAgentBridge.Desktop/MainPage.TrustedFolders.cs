@@ -7,8 +7,10 @@ public sealed partial class MainPage
 {
     private async void OpenManualWorkspaceSettings_Click(object sender, RoutedEventArgs e)
     {
-        OpenAgentSettings_Click(sender, e);
-        if (!await SelectAgentSettingsScopeAsync("common")) return;
+        if (!await NavigateToPageAsync("agent")) return;
+        InitializeAgentSettingsScope();
+        await WaitForAgentEditorIdleAsync();
+        if (!IsAgentSelected || !await SelectAgentSettingsScopeAsync("common", preserveSharedDraft: true)) return;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             if (!IsAgentSelected) return;
@@ -17,7 +19,7 @@ public sealed partial class MainPage
             AgentCommonSettings.IsExpanded = true;
             MainNavigation.UpdateLayout();
             _agentSettingsScroll?.UpdateLayout();
-            TrustedWorkspaceCard.StartBringIntoView(new BringIntoViewOptions
+            AddCurrentWorkspaceTrustedFolderButton.StartBringIntoView(new BringIntoViewOptions
             {
                 VerticalAlignmentRatio = 0,
                 AnimationDesired = false

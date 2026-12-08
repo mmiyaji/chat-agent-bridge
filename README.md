@@ -237,6 +237,8 @@ You can also inspect live output and stop a request on the PC.
 
 In the workbench, choose **Open a Claude Code session**. Close the original CLI, then pick a conversation saved in the working folder shown above the list. Each entry shows its last update and a short session ID. Selecting it does not run the agent or connect to a chat service. **Run** resumes the same session ID.
 
+If the session was started elsewhere, select **Change folder** in the session picker. Choose the exact project folder on this PC, then review and save the change in CAB. Saving adds the folder to the trusted scope if needed; opening or canceling the picker changes no permissions. If the current folder is outside the trusted scope, the workbench blocks listing and running. Use **Open trusted folder settings** and **Add current working folder**, then review and save.
+
 Opening the same session twice can split the history even if the source terminal is idle. Close it first: CAB cannot detect every running process. Continuation uses CAB’s saved execution permissions, just like a new manual run.
 
 ## History and usage

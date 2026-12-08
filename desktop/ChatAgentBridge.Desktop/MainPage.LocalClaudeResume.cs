@@ -84,6 +84,7 @@ public sealed partial class MainPage
                 Title = DesktopText.Get("LocalClaudeTitle"),
                 PrimaryButtonText = DesktopText.Get("LocalClaudeChoose"),
                 CloseButtonText = DesktopText.Get("LocalClaudeClose"),
+                SecondaryButtonText = DesktopText.Get("LocalClaudeChangeFolder"),
                 DefaultButton = ContentDialogButton.Close,
                 IsPrimaryButtonEnabled = false,
                 Content = new ScrollViewer
@@ -135,7 +136,8 @@ public sealed partial class MainPage
                     deferral.Complete();
                 }
             };
-            await dialog.ShowAsync();
+            if (await dialog.ShowAsync() == ContentDialogResult.Secondary)
+                await PickWorkspaceFromSettingsAsync("workbench");
         }
         catch
         {
