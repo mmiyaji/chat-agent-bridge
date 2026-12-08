@@ -84,9 +84,12 @@ public sealed partial class ChatInboxPage
             choices.SelectionChanged += (_, _) => { closed.IsChecked = false; Refresh(); };
             closed.Checked += (_, _) => Refresh();
             closed.Unchecked += (_, _) => Refresh();
+            TaskCompletionSource? activeApproval = null;
             dialog.PrimaryButtonClick += async (_, e) =>
             {
                 var deferral = e.GetDeferral();
+                var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                activeApproval = completed;
                 e.Cancel = true;
                 try
                 {
@@ -100,10 +103,22 @@ public sealed partial class ChatInboxPage
                 finally
                 {
                     if (e.Cancel) { choices.IsEnabled = closed.IsEnabled = true; closed.IsChecked = false; }
-                    deferral.Complete();
+                    try { deferral.Complete(); }
+                    finally { activeApproval = null; completed.TrySetResult(); }
                 }
             };
-            await dialog.ShowAsync();
+            var dialogClosed = dialog.ShowAsync().AsTask();
+            async Task DismissForWindowCloseAsync()
+            {
+                // An explicit approval already in progress may finish; a window
+                // close itself never confirms a pending session selection.
+                if (activeApproval is { } approving) await approving.Task;
+                if (!dialogClosed.IsCompleted) dialog.Hide();
+                await dialogClosed;
+            }
+            App.Tray.DismissLocalClaudeReviewAsync = DismissForWindowCloseAsync;
+            try { await dialogClosed; }
+            finally { App.Tray.DismissLocalClaudeReviewAsync = null; }
         }
         catch (Exception) { ViewModel.Status = DesktopText.Get("ClaudeAttachUnavailable"); }
         finally { _reviewingLocalClaude = false; }

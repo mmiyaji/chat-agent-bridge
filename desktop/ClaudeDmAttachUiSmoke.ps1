@@ -128,6 +128,14 @@ try {
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'expire-attach' '' $true ([DateTimeOffset]::UtcNow.AddMinutes(-10).AddSeconds(8).ToUnixTimeMilliseconds())
  [void](waitfor {attach-badge} 'badge for soon-to-expire request' 5)
  [void](waitfor {!(attach-badge)} 'badge clears on expiry' 15)
+ send '@cc-agent-bot attach' 'ui-dm' 'alice' 'window-close-attach' '' $true
+ [void](waitfor {attach-badge} 'pending attach before window close')
+ go ClaudeAttachReviewButton
+ [void](waitfor {el ClaudeAttachSessionList} 'review dialog before window close')
+ assert ($p.CloseMainWindow()) 'Could not send title-bar close to test CAB'
+ [void](waitfor {el WindowCloseConfirmation} 'window close confirmation after review was dismissed')
+ assert (!(el ClaudeAttachSessionList)) 'Session review is still open on the same window'
+ assert (attach-badge) 'Closing the selector unexpectedly accepted or rejected the request'
  'PASS: mention command and pending badge; approval, dismissal, and expiry; unauthorized and shared chat rejected; explicit PC consent; exact session resumes in its own DM thread; private metadata not shared.'
 }
 catch { if($hw) { shot 'failure.png' }; throw }

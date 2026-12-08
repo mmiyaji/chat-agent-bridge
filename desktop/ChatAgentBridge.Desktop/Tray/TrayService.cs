@@ -20,6 +20,9 @@ public sealed class TrayService : IDisposable
     private bool _closeConfirmationOpen;
     private ContentDialog? _closeConfirmation;
     private TextBlock? _closeConfirmationMessage;
+    private bool _closingLocalClaudeReview;
+
+    internal Func<Task>? DismissLocalClaudeReviewAsync { get; set; }
 
     public WindowCloseBehavior CloseBehavior { get; private set; }
     public bool CloseToTray => CloseBehavior == WindowCloseBehavior.MoveToSystemTray;
@@ -76,11 +79,23 @@ public sealed class TrayService : IDisposable
         AvailabilityChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void WindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    private async void WindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (_allowClose || _native.SessionEnding) return;
         args.Cancel = true;
-        if (_window.IsPortableUpdateLoading) return;
+        if (_window.IsPortableUpdateLoading || _closingLocalClaudeReview) return;
+        if (DismissLocalClaudeReviewAsync is { } dismiss)
+        {
+            _closingLocalClaudeReview = true;
+            try { await dismiss(); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Dismiss Claude review on close: {ex.GetType().Name}");
+                return;
+            }
+            finally { _closingLocalClaudeReview = false; }
+            if (_disposed || _allowClose || _exitTask is not null || _window.IsPortableUpdateLoading) return;
+        }
         switch (CloseBehavior)
         {
             case WindowCloseBehavior.MoveToSystemTray when IsAvailable:
