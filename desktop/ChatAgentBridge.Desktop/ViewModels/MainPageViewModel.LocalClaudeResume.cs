@@ -1,4 +1,5 @@
 using ChatAgentBridge.Core;
+using ChatAgentBridge.Core.AppServer;
 using ChatAgentBridge.Core.ClaudeCode;
 using ChatAgentBridge_Desktop.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,34 +13,59 @@ public partial class MainPageViewModel
     [NotifyPropertyChangedFor(nameof(LocalClaudeResumeSummary))]
     public partial LocalClaudeSession? LocalClaudeResume { get; set; }
 
-    public bool ShowLocalClaudeResume => _settings is { AgentMode: "exec" } settings &&
-        AgentProfile.ResolveProvider(settings) == AgentProfile.Claude;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLocalClaudeResume))]
+    [NotifyPropertyChangedFor(nameof(LocalClaudeResumeSummary))]
+    public partial LocalCodexSession? LocalCodexResume { get; set; }
+
+    public bool ShowLocalClaudeResume => _settings is { } settings &&
+        (settings.AgentMode, AgentProfile.ResolveProvider(settings)) is
+            ("exec", AgentProfile.Claude) or ("app-server", AgentProfile.Codex);
 
     public bool CanSelectLocalClaudeResume => ShowLocalClaudeResume && CanRun();
-    public bool HasLocalClaudeResume => LocalClaudeResume is not null;
+    public bool HasLocalClaudeResume => LocalClaudeResume is not null || LocalCodexResume is not null;
     public string LocalClaudeResumeSummary => LocalClaudeResume is { } session
         ? ViewModelText.Get("LocalClaudeSelected", session.Title ?? session.Id.ToString("D")[..8])
-        : "";
+        : LocalCodexResume is { } codex ? ViewModelText.Get("LocalCodexSelected", codex.Title ?? codex.Id.ToString("D")[..8]) : "";
 
-    internal async Task<IReadOnlyList<LocalClaudeSession>> LoadLocalClaudeSessionsAsync()
+    internal async Task<IReadOnlyList<LocalSessionChoice>> LoadLocalSessionChoicesAsync()
     {
         if (!CanSelectLocalClaudeResume || _settings is not { } settings) return [];
         var workspace = settings.WorkspaceRoot;
         if (!ExecutionPolicy.IsWorkspaceTrusted(settings, workspace)) return [];
-        return await Task.Run(() => LocalClaudeSessions.List(workspace));
+        if (AgentProfile.ResolveProvider(settings) == AgentProfile.Codex)
+        {
+            return (await new LocalCodexSessions().ListTrustedAsync(settings))
+                .Where(s => SameLocalClaudeWorkspace(workspace, s.Workspace)).Select(LocalSessionChoice.FromCodex).ToArray();
+        }
+        return await Task.Run(() => LocalClaudeSessions.List(workspace).Select(LocalSessionChoice.FromClaude).ToArray());
     }
 
-    internal async Task<LocalClaudeAvailability> SelectLocalClaudeResumeAsync(LocalClaudeSession session)
+    internal async Task<LocalClaudeAvailability> SelectLocalSessionResumeAsync(LocalSessionChoice choice)
     {
         if (!CanSelectLocalClaudeResume || _settings is not { } settings ||
-            !SameLocalClaudeWorkspace(settings.WorkspaceRoot, session.Workspace))
+            !SameLocalClaudeWorkspace(settings.WorkspaceRoot, choice.Workspace))
             return LocalClaudeAvailability.NotFound;
-        var availability = await Task.Run(() => LocalClaudeSessions.Check(session));
+        var provider = AgentProfile.ResolveProvider(settings);
+        var availability = choice switch
+        {
+            { Claude: { } claude } when provider == AgentProfile.Claude =>
+                await Task.Run(() => LocalClaudeSessions.Check(claude)),
+            { Codex: { } codex } when provider == AgentProfile.Codex =>
+                (await new LocalCodexSessions().CheckAsync(settings, codex)) switch
+                {
+                    LocalCodexAvailability.Ready => LocalClaudeAvailability.Ready,
+                    LocalCodexAvailability.InUse => LocalClaudeAvailability.InUse,
+                    _ => LocalClaudeAvailability.NotFound
+                },
+            _ => LocalClaudeAvailability.NotFound
+        };
         if (availability == LocalClaudeAvailability.Ready)
         {
             if (!CanSelectLocalClaudeResume || !ReferenceEquals(settings, _settings))
                 return LocalClaudeAvailability.NotFound;
-            LocalClaudeResume = session;
+            LocalClaudeResume = choice.Claude;
+            LocalCodexResume = choice.Codex;
         }
         return availability;
     }
@@ -54,6 +80,7 @@ public partial class MainPageViewModel
     private void RefreshLocalClaudeResume()
     {
         LocalClaudeResume = null;
+        LocalCodexResume = null;
         OnPropertyChanged(nameof(ShowLocalClaudeResume));
         OnPropertyChanged(nameof(CanSelectLocalClaudeResume));
     }

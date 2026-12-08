@@ -113,7 +113,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="ApprovalPending" xml:space="preserve"><value>Awaiting approval</value></data>
   <data name="NavChatPendingBadge" xml:space="preserve"><value>{0} awaiting approval</value></data>
-  <data name="NavChatPendingAttach" xml:space="preserve"><value>Claude Code connection request pending</value></data>
+  <data name="NavChatPendingAttach" xml:space="preserve"><value>Session connection request pending</value></data>
   <data name="NavChatPendingAccessibility" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="ApprovalRunning" xml:space="preserve"><value>Running</value></data>
   <data name="ApprovalCompleted" xml:space="preserve"><value>Completed</value></data>
@@ -580,7 +580,7 @@ Diagnostic code: {1} (HRESULT 0x{2}). Exception messages, stack traces, paths, c
   <data name="ChatInputTextReply" xml:space="preserve"><value>Reply: !cab answer {0} {1} your answer</value></data>
   <data name="ChatInputOptionReply" xml:space="preserve"><value>Reply with an option number: !cab answer {0} {1} 1</value></data>
   <data name="ChatInputOtherReply" xml:space="preserve"><value>For another answer: !cab answer {0} {1} other your answer</value></data>
-  <data name="ChatControlHelp" xml:space="preserve"><value>!cab &lt;request&gt; — send a task. Reply in the same thread to continue.&#10;!cab agent — see how to switch CLIs&#10;!cab model [list|MODEL_ID|default] — view or change the model&#10;!cab status / !cab stop — check or stop requests&#10;!cab folder "path" / !cab worktree NAME — request a workspace change&#10;!cab remember TEXT / !cab memory / !cab forget NUMBER|all — channel notes&#10;!cab usage — usage and estimated cost&#10;!cab schedule add daily 09:00 TASK / list / remove NUMBER — schedules&#10;!cab approve CODE / !cab reject CODE — decide an approval&#10;!cab answer CODE QUESTION OPTION|TEXT|other TEXT — answer a question&#10;Approvals and answers require chat sharing. Codes expire after five minutes.&#10;Only your own requests are affected.</value></data>
+  <data name="ChatControlHelp" xml:space="preserve"><value>!cab &lt;request&gt; — send a task. Reply in the same thread to continue.&#10;!cab attach — request to connect a saved session in a one-to-one DM&#10;!cab agent — see how to switch CLIs&#10;!cab model [list|MODEL_ID|default] — view or change the model&#10;!cab status / !cab stop — check or stop requests&#10;!cab folder "path" / !cab worktree NAME — request a workspace change&#10;!cab remember TEXT / !cab memory / !cab forget NUMBER|all — channel notes&#10;!cab usage — usage and estimated cost&#10;!cab schedule add daily 09:00 TASK / list / remove NUMBER — schedules&#10;!cab approve CODE / !cab reject CODE — decide an approval&#10;!cab answer CODE QUESTION OPTION|TEXT|other TEXT — answer a question&#10;Approvals and answers require chat sharing. Codes expire after five minutes.&#10;Only your own requests are affected.</value></data>
   <data name="MattermostInboxApprovalWaiting" xml:space="preserve"><value>This request is waiting for your approval. The requester can approve with ✅ or reject with ❌ on this post.</value></data>
   <data name="WorktreeNameInstruction" xml:space="preserve"><value>Use !cab worktree NAME, where NAME is 1-40 characters of letters, digits, dot, underscore or hyphen and does not start with a dot or hyphen.</value></data>
   <data name="WorktreeChangedOutput" xml:space="preserve"><value>Switched the workspace to the git worktree {0} (branch {1}). The next request will start a new AI conversation.</value></data>
@@ -1180,26 +1180,36 @@ After: {2}</value></data>
   <data name="LocalClaudeWorkspaceAccessible" xml:space="preserve"><value>Working folder: {0}</value></data>
   <data name="LocalClaudeListPlaceholder" xml:space="preserve"><value>Select a session</value></data>
   <data name="LocalClaudeSessionMetadata" xml:space="preserve"><value>Updated {0} · ID {1}</value></data>
-  <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>Use !cab attach in a one-to-one Mattermost DM with CAB.</value></data>
+  <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>Use !cab attach in a one-to-one Mattermost, Slack, or Discord DM with CAB.</value></data>
   <data name="ClaudeAttachUnavailable" xml:space="preserve"><value>The request or session is unavailable. Check the current trusted working folder, close the original CLI, and try again.</value></data>
   <data name="ClaudeAttachReviewExpired" xml:space="preserve"><value>This request is no longer pending. Send a new attach request in the DM.</value></data>
-  <data name="ClaudeAttachReviewConnection" xml:space="preserve"><value>Wait until Mattermost is connected, then try again.</value></data>
+  <data name="ClaudeAttachReviewConnection" xml:space="preserve"><value>Wait until chat is connected, then try again.</value></data>
   <data name="ClaudeAttachReviewBusy" xml:space="preserve"><value>Wait for the current run to finish, then review this request.</value></data>
   <data name="ClaudeAttachReviewSettingsChanged" xml:space="preserve"><value>Settings or permissions changed after this request. Dismiss it and send a new request in the DM.</value></data>
   <data name="ClaudeAttachReviewWorkspace" xml:space="preserve"><value>The current working folder is not trusted. Check it in Agent settings, then send a new request.</value></data>
   <data name="ClaudeAttachWaiting" xml:space="preserve"><value>A connection request is awaiting review in CAB on the PC. Nothing has run.</value></data>
   <data name="ClaudeAttachExisting" xml:space="preserve"><value>This thread already has a conversation. Send !cab attach as a new message in the DM.</value></data>
-  <data name="ClaudeAttachQueued" xml:space="preserve"><value>Open CAB on the PC to choose a Claude Code session. The request expires in 10 minutes. After connecting, reply in this same thread.</value></data>
-  <data name="ClaudeAttachConnected" xml:space="preserve"><value>Connected. Reply in this thread to continue the selected Claude Code conversation.</value></data>
+  <data name="ClaudeAttachQueued" xml:space="preserve"><value>Open CAB on the PC to choose a session. The request expires in 10 minutes. After connecting, reply in this thread.</value></data>
+  <data name="ClaudeAttachConnected" xml:space="preserve"><value>Connected. Reply in this thread to continue the selected conversation.</value></data>
   <data name="ClaudeAttachConnectedLocally" xml:space="preserve"><value>The session was connected, but the DM confirmation could not be sent.</value></data>
-  <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermost user: {0}&#10;DM: {1}&#10;Default working folder: {2}&#10;It does not limit the list. Interactive sessions from trusted folders and their subfolders are listed.&#10;&#10;CAB does not post prior messages. Future answers may refer to that conversation, so only connect it if this recipient may see its contents.</value></data>
+  <data name="ClaudeAttachDetails" xml:space="preserve"><value>Destination: {0} one-to-one DM&#10;Requester: {1}&#10;DM: {2}&#10;Default working folder: {3}&#10;CLI: {4}&#10;&#10;The list shows interactive sessions in trusted folders. CAB does not post past messages. Future answers may refer to them, so only connect if this recipient may see that information.</value></data>
   <data name="ClaudeAttachDeclined" xml:space="preserve"><value>The request was declined on the PC. No session was connected.</value></data>
-  <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>Send !cab attach as a new message in the one-to-one Mattermost DM, not as a thread reply.</value></data>
+  <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>Send !cab attach as a new message in the one-to-one DM, not as a reply.</value></data>
   <data name="ClaudeAttachExpired" xml:space="preserve"><value>This request is stale. Send a new !cab attach message in the DM.</value></data>
-  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>No sessions started in an interactive Claude Code terminal were found in trusted folders or their subfolders.</value></data>
+  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>No interactive sessions from the selected CLI were found in trusted folders or their subfolders.</value></data>
   <data name="ClaudeAttachSelectedFolder" xml:space="preserve"><value>Selected session’s working folder</value></data>
   <data name="ClaudeAttachSelectedFolderAccessible" xml:space="preserve"><value>Selected session’s working folder: {0}</value></data>
-  <data name="ClaudeAttachTitle" xml:space="preserve"><value>Claude Code connection request</value></data>
+  <data name="ClaudeAttachTitle" xml:space="preserve"><value>Session connection request</value></data>
   <data name="ClaudeAttachApprove" xml:space="preserve"><value>Connect to this DM</value></data>
   <data name="ClaudeAttachNotification" xml:space="preserve"><value>Open CAB to review the request and select a session. Nothing has run.</value></data>
+  <data name="LocalSessionAttachQueuedDiscord" xml:space="preserve"><value>Open CAB on the PC to choose a session. The request expires in 10 minutes. After connecting, use Discord’s Reply on your original connection request.</value></data>
+  <data name="LocalSessionAttachConnectedDiscord" xml:space="preserve"><value>Connected. Use Discord’s Reply on your original connection request to continue the selected conversation.</value></data>
+  <data name="LocalCodexClosed" xml:space="preserve"><value>I closed the original Codex CLI</value></data>
+  <data name="LocalCodexAttachNeedsAppServer" xml:space="preserve"><value>To connect a Codex conversation, turn on Codex App Server in CAB’s agent settings on the PC, then send a new request.</value></data>
+  <data name="LocalCodexWarningBody" xml:space="preserve"><value>Close the original CLI before resuming. CAB cannot detect every live session.</value></data>
+  <data name="LocalCodexEmpty" xml:space="preserve"><value>No sessions started in an interactive Codex terminal were found in this working folder.</value></data>
+  <data name="LocalCodexTitle" xml:space="preserve"><value>Open a Codex CLI session</value></data>
+  <data name="LocalCodexUse" xml:space="preserve"><value>Choose a conversation, enter your follow-up and select Run. This does not connect it to chat.</value></data>
+  <data name="LocalCodexBusy" xml:space="preserve"><value>Close the original Codex CLI before trying again.</value></data>
+  <data name="LocalCodexUnavailable" xml:space="preserve"><value>This Codex session is unavailable. Check the working folder and the original CLI.</value></data>
 </root>

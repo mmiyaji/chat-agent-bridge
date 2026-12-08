@@ -515,8 +515,8 @@ public sealed partial class HistoryPage : Page
         AutomationProperties.SetAutomationId(model, "SessionModelOverride");
         AutomationProperties.SetName(model, DesktopText.Get("NextExecutionModel"));
         var binding = session.Binding;
-        var isAppServer = string.Equals(binding.AgentArguments, "app-server", StringComparison.OrdinalIgnoreCase);
-        var isClaude = string.Equals(binding.AgentArguments, "claude-stream-json-v1", StringComparison.Ordinal);
+        var isAppServer = binding.HasLocalCodexProvenance() || string.Equals(binding.AgentArguments, "app-server", StringComparison.OrdinalIgnoreCase);
+        var isClaude = binding.HasLocalClaudeProvenance() || string.Equals(binding.AgentArguments, "claude-stream-json-v1", StringComparison.Ordinal);
         var provider = ConversationAgentService.ProviderOf(binding) ?? AgentProfile.Custom;
         var supportsCatalog = AgentProfile.HasModelCatalog(provider);
         // Antigravity lists models but has no per-model reasoning levels.
@@ -766,7 +766,7 @@ public sealed partial class HistoryPage : Page
             // Antigravity accepts the global default plus the modes the bridge maps onto agy flags.
             if (cliManagedPermissions) item.IsEnabled = item.Tag as string is "<global>" || AgentProfile.SupportsPermissionMode(bindingProvider, item.Tag as string ?? "");
             else if (string.Equals(item.Tag as string, "ask", StringComparison.Ordinal))
-                item.IsEnabled = string.Equals(binding.AgentArguments, "app-server", StringComparison.OrdinalIgnoreCase);
+                item.IsEnabled = binding.HasLocalCodexProvenance() || string.Equals(binding.AgentArguments, "app-server", StringComparison.OrdinalIgnoreCase);
         }
         var dialog = new ContentDialog
         {

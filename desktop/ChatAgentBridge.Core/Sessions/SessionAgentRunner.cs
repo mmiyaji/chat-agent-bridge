@@ -35,6 +35,8 @@ public sealed class SessionAgentRunner
     {
         settings = await _store.ApplyWorkspaceAsync(key, settings, cancellationToken).ConfigureAwait(false);
         var existing = await _store.FindExecutionBindingAsync(key, cancellationToken).ConfigureAwait(false);
+        if (existing?.HasLocalCodexProvenance() == true)
+            return new AgentRunResult(false, -1, "", "Use the configured Codex App Server to continue this attached session.");
         if (existing is { } imported && imported.HasLocalClaudeProvenance() &&
             !SessionStore.IsLocalClaudeChatBindingValid(imported, key, settings))
             return new AgentRunResult(false, -1, "", CoreText.Get("LocalClaudeResumeUnavailable"));

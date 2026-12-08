@@ -908,6 +908,14 @@ public sealed partial class ChatInboxViewModel : ObservableObject
                     await TryHandleChatControlAsync(transport, accessSettings, request, token);
                     return;
                 }
+                // While selecting a local session, replies must not create a different session
+                // for that same owner/root before the PC has confirmed the attachment.
+                if (LocalClaudeAttach is { } pendingAttach && pendingAttach.ExpiresAt > DateTimeOffset.UtcNow &&
+                    request.MessageId != request.ThreadId && CreateControlScope(request, accessSettings) == pendingAttach.Key)
+                {
+                    await ReplyToControlAsync(transport, accessSettings, request, DesktopText.Get("ClaudeAttachWaiting"), token);
+                    return;
+                }
                 if (await _approvalBroker.TryHandleAsync(request, token)) return;
                 if (await TryHandleChatAnswerAsync(transport, accessSettings, request, token)) return;
                 if (await TryHandleAgentCommandAsync(transport, accessSettings, request, token)) return;
@@ -1055,6 +1063,9 @@ public sealed partial class ChatInboxViewModel : ObservableObject
             var effectiveSettings = ConversationExecutionPolicy.GetEffectiveSettings(workspaceSettings, binding);
             if (binding is { } attached && attached.HasLocalClaudeProvenance() &&
                 (!item.Request.IsDirectMessage || !SessionStore.IsLocalClaudeChatBindingValid(attached, key, effectiveSettings)))
+                throw new InvalidOperationException(DesktopText.Get("ClaudeAttachUnavailable"));
+            if (binding is { } codexAttach && codexAttach.HasLocalCodexProvenance() &&
+                (!item.Request.IsDirectMessage || !SessionStore.IsLocalCodexChatBindingValid(codexAttach, key, effectiveSettings)))
                 throw new InvalidOperationException(DesktopText.Get("ClaudeAttachUnavailable"));
             item.EffectiveSettings = effectiveSettings;
             item.ApprovalPreviewSettings = effectiveSettings;

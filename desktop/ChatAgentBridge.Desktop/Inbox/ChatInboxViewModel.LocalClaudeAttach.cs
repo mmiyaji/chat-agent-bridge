@@ -1,5 +1,4 @@
 using ChatAgentBridge.Core;
-using ChatAgentBridge.Core.ClaudeCode;
 using ChatAgentBridge.Core.Sessions;
 using ChatAgentBridge.Transports;
 using ChatAgentBridge_Desktop.Localization;
@@ -13,7 +12,7 @@ internal sealed record LocalClaudeAttachRequest(IChatTransport Transport, Bridge
 public sealed partial class ChatInboxViewModel
 {
     private LocalClaudeAttachRequest? _localClaudeAttach;
-    internal LocalClaudeAttachRequest? LocalClaudeAttach => _localClaudeAttach;
+    internal LocalClaudeAttachRequest? LocalClaudeAttach => Volatile.Read(ref _localClaudeAttach);
     internal event Action? LocalClaudeAttachRequested;
 
     [ObservableProperty]
@@ -30,7 +29,8 @@ public sealed partial class ChatInboxViewModel
     {
         var current = await _store.LoadAsync(token);
         if (!CanHandleControl(transport, received, request, current)) return;
-        if (!request.IsDirectMessage || request.Provider != "mattermost")
+        if (!request.IsDirectMessage || request.GuildId is not null ||
+            request.Provider != ProviderOf(transport) || request.Provider is not ("mattermost" or "slack" or "discord"))
         {
             await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachDmOnly"), token);
             return;
@@ -49,9 +49,11 @@ public sealed partial class ChatInboxViewModel
             return;
         }
         var expiresAt = (createdAt < now ? createdAt : now).AddMinutes(10);
-        if (!SessionStore.CanUseLocalClaudeChat(key, current))
+        if (!SessionStore.CanUseLocalSessionChat(key, current))
         {
-            await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachUnavailable"), token);
+            var unavailable = AgentProfile.ResolveProvider(current) == AgentProfile.Codex && current.AgentMode != "app-server"
+                ? "LocalCodexAttachNeedsAppServer" : "ClaudeAttachUnavailable";
+            await ReplyToControlAsync(transport, received, request, DesktopText.Get(unavailable), token);
             return;
         }
         if (_localClaudeAttach is { } old && DateTimeOffset.UtcNow < old.ExpiresAt)
@@ -66,13 +68,14 @@ public sealed partial class ChatInboxViewModel
         }
         if (_localClaudeAttach is { } active && DateTimeOffset.UtcNow < active.ExpiresAt) return;
         var pending = new LocalClaudeAttachRequest(transport, received, request, key, expiresAt);
-        _localClaudeAttach = pending;
+        Volatile.Write(ref _localClaudeAttach, pending);
         LocalClaudeAttachError = "";
         HasLocalClaudeAttach = true;
         LocalClaudeAttachRequested?.Invoke();
         _ = ExpireLocalClaudeAttachAsync(pending, _connection?.Token ?? token);
         await AuditLocalClaudeAttachAsync("claude_attach_requested", request, token);
-        await ReplyToControlAsync(transport, received, request, DesktopText.Get("ClaudeAttachQueued"), token);
+        await ReplyToControlAsync(transport, received, request,
+            DesktopText.Get(request.Provider == "discord" ? "LocalSessionAttachQueuedDiscord" : "ClaudeAttachQueued"), token);
     }
 
     private async Task ExpireLocalClaudeAttachAsync(LocalClaudeAttachRequest pending, CancellationToken token)
@@ -92,7 +95,7 @@ public sealed partial class ChatInboxViewModel
     private void ClearLocalClaudeAttach(LocalClaudeAttachRequest pending)
     {
         if (!ReferenceEquals(_localClaudeAttach, pending)) return;
-        _localClaudeAttach = null;
+        Volatile.Write(ref _localClaudeAttach, null);
         HasLocalClaudeAttach = false;
         LocalClaudeAttachError = "";
     }
@@ -110,13 +113,24 @@ public sealed partial class ChatInboxViewModel
         var current = await _store.LoadAsync(token);
         if (CurrentBlocker() is { } late) return (null, late);
         if (!CanHandleControl(pending.Transport, pending.Received, pending.Chat, current) ||
-            !SessionStore.CanUseLocalClaudeChat(pending.Key, current)) return (null, "ClaudeAttachReviewSettingsChanged");
+            AgentProfile.ResolveProvider(pending.Received) != AgentProfile.ResolveProvider(current) ||
+            pending.Received.AgentMode != current.AgentMode ||
+            !SessionStore.CanUseLocalSessionChat(pending.Key, current)) return (null, "ClaudeAttachReviewSettingsChanged");
         if (string.IsNullOrWhiteSpace(current.TrustedWorkspaceRoots) &&
             !ExecutionPolicy.IsWorkspaceTrusted(current, current.WorkspaceRoot)) return (null, "ClaudeAttachReviewWorkspace");
         return (current, null);
     }
 
-    internal async Task<bool> ApproveLocalClaudeAttachAsync(LocalClaudeAttachRequest pending, LocalClaudeSession session)
+    internal Task<bool> ApproveLocalSessionAttachAsync(LocalClaudeAttachRequest pending, LocalSessionChoice choice)
+        => ApproveLocalSessionAttachAsync(pending, (current, token) => choice switch
+        {
+            { Claude: { } claude } => _sessions.TryAttachLocalClaudeAsync(pending.Key, current, claude, pending.ExpiresAt, token),
+            { Codex: { } codex } => _sessions.TryAttachLocalCodexAsync(pending.Key, current, codex, pending.ExpiresAt, token),
+            _ => Task.FromResult(false)
+        });
+
+    private async Task<bool> ApproveLocalSessionAttachAsync(LocalClaudeAttachRequest pending,
+        Func<BridgeSettings, CancellationToken, Task<bool>> attach)
     {
         var remaining = pending.ExpiresAt - DateTimeOffset.UtcNow;
         if (remaining <= TimeSpan.Zero || _connection is not { } connection) return false;
@@ -127,7 +141,7 @@ public sealed partial class ChatInboxViewModel
         if (current is null) return false;
         using var operation = _sessions.TryBeginConversationOperation(pending.Key);
         if (operation is null) return false;
-        if (!await _sessions.TryAttachLocalClaudeAsync(pending.Key, current, session, pending.ExpiresAt, token))
+        if (!await attach(current, token))
             return false;
         ClearLocalClaudeAttach(pending);
         await AuditLocalClaudeAttachAsync("claude_attach_approved", pending.Chat, connection.Token);
@@ -135,7 +149,7 @@ public sealed partial class ChatInboxViewModel
         try
         {
             await ReplyToControlAsync(pending.Transport, pending.Received, pending.Chat,
-                DesktopText.Get("ClaudeAttachConnected"), connection.Token);
+                DesktopText.Get(pending.Chat.Provider == "discord" ? "LocalSessionAttachConnectedDiscord" : "ClaudeAttachConnected"), connection.Token);
         }
         catch (Exception) { Status = DesktopText.Get("ClaudeAttachConnectedLocally"); }
         return true;

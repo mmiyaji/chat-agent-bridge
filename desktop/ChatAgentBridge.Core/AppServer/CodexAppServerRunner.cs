@@ -51,6 +51,12 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
         }
         catch (ArgumentException ex) { return new(new AgentRunResult(false, -1, "", ex.Message), options.SessionId); }
 
+        if (options.LocalCodexResume is { } expectedLocal &&
+            (!Guid.TryParseExact(options.SessionId, "D", out var expectedId) || expectedId != expectedLocal.Id ||
+             !LocalCodexSessions.SamePath(expectedLocal.Workspace, workspace) ||
+             !ExecutionPolicy.IsWorkspaceTrusted(settings, workspace)))
+            return Fail("The selected Codex session no longer matches the configured workspace or session ID.", options.SessionId);
+
         var totalTimer = Stopwatch.StartNew();
         var queueTimer = Stopwatch.StartNew();
         using var workspaceLease = await AgentWorkspaceGate.AcquireAsync(workspace, cancellationToken).ConfigureAwait(false);
@@ -62,7 +68,9 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
         double? initializeMilliseconds = null;
         try
         {
-            if (_pool is not null)
+            // A selected local session must release its rollout writer after every turn.
+            // Otherwise an idle pooled process prevents the next guarded continuation.
+            if (_pool is not null && options.LocalCodexResume is null)
             {
                 var key = BuildPoolKey(settings, workspace, model, effort);
                 pooledLease = await _pool.AcquireAsync(key, _processFactory, settings.AgentExecutable, workspace,
@@ -78,7 +86,13 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
                 newlyStartedProcess = process;
                 processStartMilliseconds = startTimer.Elapsed.TotalMilliseconds;
                 var initTimer = Stopwatch.StartNew();
-                await InitializeAsync(process.Client, cancellationToken).ConfigureAwait(false);
+                if (options.LocalCodexResume is { } guarded)
+                {
+                    var initialized = await InitializeClientAsync(process.Client, cancellationToken).ConfigureAwait(false);
+                    if (!LocalCodexSessions.HasExpectedServerHome(initialized, guarded.ConfigDirectory))
+                        throw new InvalidOperationException("The Codex server does not use the selected session home.");
+                }
+                else await InitializeAsync(process.Client, cancellationToken).ConfigureAwait(false);
                 initializeMilliseconds = initTimer.Elapsed.TotalMilliseconds;
             }
             // Register reused workers too, before any turn can receive attachment paths.
@@ -89,7 +103,8 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
         {
             if (pooledLease is not null) await pooledLease.ReleaseAsync(false).ConfigureAwait(false);
             else if (newlyStartedProcess is not null) { newlyStartedProcess.KillTree(); await newlyStartedProcess.DisposeAsync().ConfigureAwait(false); }
-            return new(new AgentRunResult(false, -1, "", ex.Message), options.SessionId);
+            return Fail(options.LocalCodexResume is null ? ex.Message :
+                "The selected Codex session could not be verified. No turn was sent.", options.SessionId);
         }
 
         await using var processScope = new RunProcessScope(process, pooledLease);
@@ -223,7 +238,7 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
             client.ServerRequestHandler = (request, token) => HandleServerRequestAsync(request, options, threadId, turnId, token);
             IAppServerProgressSource? progressSource = null;
             Action<string>? stderrHandler = null;
-            if (options.Progress is not null && process is IAppServerProgressSource source)
+            if (options.LocalCodexResume is null && options.Progress is not null && process is IAppServerProgressSource source)
             {
                 progressSource = source;
                 stderrHandler = text =>
@@ -253,6 +268,27 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
                     ["approvalPolicy"] = approvalPolicy,
                     ["sandbox"] = sandbox
                 };
+                if (options.LocalCodexResume is { } selected)
+                {
+                    using var inspectionDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    inspectionDeadline.CancelAfter(TimeSpan.FromSeconds(15));
+                    LocalCodexAvailability availability;
+                    try
+                    {
+                        availability = await LocalCodexSessions.CheckAsync(client, settings, selected, inspectionDeadline.Token)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        availability = LocalCodexAvailability.Unknown;
+                    }
+                    if (availability != LocalCodexAvailability.Ready)
+                        return Fail(availability == LocalCodexAvailability.InUse
+                            ? "Close the original Codex CLI before continuing this session."
+                            : "The selected Codex session could not be verified. No turn was sent.", options.SessionId);
+                    threadParameters["excludeTurns"] = true;
+                }
+
                 var threadResponse = options.SessionId is { Length: > 0 } sessionId
                     ? await client.RequestAsync("thread/resume", Add(threadParameters, "threadId", sessionId), cancellationToken).ConfigureAwait(false)
                     : await client.RequestAsync("thread/start", threadParameters, cancellationToken).ConfigureAwait(false);
@@ -260,8 +296,16 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
                 if (!Guid.TryParse(threadId, out var returnedId))
                     return Fail("Codex App Server returned a missing or invalid thread id.", options.SessionId ?? threadId);
                 threadId = returnedId.ToString("D");
+                if (options.LocalCodexResume is { } selectedLocal &&
+                    (!threadResponse.TryGetProperty("thread", out var resumedThread) ||
+                     !LocalCodexSessions.HasNoPreviousTurns(resumedThread) ||
+                     !LocalCodexSessions.MatchesSelected(resumedThread, settings, LocalCodexSessions.ConfigDirectory(),
+                         selectedLocal, out _)))
+                    return Fail("Codex did not resume the verified local session. No turn was sent.", options.SessionId);
                 var returnedCwd = StringAt(threadResponse, "cwd");
-                if (returnedCwd is not null && !SamePath(returnedCwd, workspace))
+                if (returnedCwd is not null && !(options.LocalCodexResume is not null
+                        ? LocalCodexSessions.SamePath(returnedCwd, workspace)
+                        : SamePath(returnedCwd, workspace)))
                     return Fail("Codex resumed the session in a different workspace. The existing session was preserved; detach it explicitly to change workspaces.", options.SessionId ?? threadId);
                 if (options.SessionId is { Length: > 0 } expected && !Guid.TryParse(expected, out _))
                     return Fail("The saved Codex session id is invalid; detach the session before continuing.", options.SessionId);
@@ -301,7 +345,7 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
                     && !status.Equals("interrupted", StringComparison.OrdinalIgnoreCase)
                     && !status.Equals("cancelled", StringComparison.OrdinalIgnoreCase)
                     && notificationError is null;
-                var stderr = await process.StandardError.ConfigureAwait(false);
+                var stderr = options.LocalCodexResume is null ? await process.StandardError.ConfigureAwait(false) : "";
                 var turnError = StringAt(completed, "error", "message");
                 var error = isSuccess ? stderr : turnError ?? (string.IsNullOrWhiteSpace(output.Value) ? stderr : output.Value);
                 processScope.KeepProcess = isSuccess;
@@ -339,8 +383,18 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
             }
             catch (Exception ex)
             {
-                var stderr = await Task.WhenAny(process.StandardError, Task.Delay(TimeSpan.FromMilliseconds(300))).ConfigureAwait(false) == process.StandardError
+                var stderr = options.LocalCodexResume is null &&
+                    await Task.WhenAny(process.StandardError, Task.Delay(TimeSpan.FromMilliseconds(300))).ConfigureAwait(false) == process.StandardError
                     ? await process.StandardError.ConfigureAwait(false) : "";
+                if (options.LocalCodexResume is not null && !turnRequestSent)
+                {
+                    // Fail safely without surfacing private local paths or prior session diagnostics in DM.
+                    var writerConflict = ex is AppServerRpcException rpc &&
+                        rpc.ServerMessage.Contains("already has an active writer", StringComparison.Ordinal);
+                    return Fail(writerConflict
+                        ? "Close the original Codex CLI before continuing this session."
+                        : "The selected Codex session could not be verified. No turn was sent.", options.SessionId);
+                }
                 var message = string.IsNullOrWhiteSpace(stderr) ? ex.Message : $"{ex.Message}{Environment.NewLine}{stderr}";
                 return new(new AgentRunResult(false, -1, output.Value, message), threadId ?? options.SessionId,
                     PromptAccepted: !string.IsNullOrWhiteSpace(turnId));
@@ -361,14 +415,18 @@ public sealed class CodexAppServerRunner : IAppServerRunner, IDisposable
         throw new IOException("Codex App Server connection closed before the turn completed.", failure);
     }
 
-    private static async Task InitializeAsync(IAppServerRpcClient client, CancellationToken ct)
+    private static async Task InitializeAsync(IAppServerRpcClient client, CancellationToken ct) =>
+        _ = await InitializeClientAsync(client, ct).ConfigureAwait(false);
+
+    internal static async Task<JsonElement> InitializeClientAsync(IAppServerRpcClient client, CancellationToken ct)
     {
-        await client.RequestAsync("initialize", new
+        var initialized = await client.RequestAsync("initialize", new
         {
             clientInfo = new { name = "chat-agent-bridge", title = "Chat Agent Bridge", version = "0.1.0" },
             capabilities = new { experimentalApi = true }
         }, ct).ConfigureAwait(false);
         await client.NotifyAsync("initialized", cancellationToken: ct).ConfigureAwait(false);
+        return initialized;
     }
 
     private static string BuildPoolKey(BridgeSettings settings, string workspace, string? model, string? effort)

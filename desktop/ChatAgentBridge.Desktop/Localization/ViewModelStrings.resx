@@ -773,4 +773,5 @@ Conversation ID (first message): {2}</value></data>
   <data name="MattermostAccountIdentityTimeout" xml:space="preserve"><value>The account check timed out.</value></data>
   <data name="MattermostAccountIdentityNetwork" xml:space="preserve"><value>Could not check the account. Check the server URL and network.</value></data>
   <data name="LocalClaudeSelected" xml:space="preserve"><value>Continuing Claude Code: {0}</value></data>
+  <data name="LocalCodexSelected" xml:space="preserve"><value>Continuing Codex CLI: {0}</value></data>
 </root>

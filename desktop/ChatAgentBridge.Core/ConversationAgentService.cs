@@ -42,7 +42,7 @@ public sealed class ConversationAgentService(SessionStore sessions, AgentConnect
 
     public static string? ProviderOf(SessionBinding binding)
     {
-        if (binding.AgentArguments is "app-server" or "exec --json -") return AgentProfile.Codex;
+        if (binding.AgentArguments is "app-server" or "exec --json -" or SessionStore.LocalCodexMarker) return AgentProfile.Codex;
         if (binding.AgentArguments is "claude-stream-json-v1" or SessionStore.LocalClaudeMarker) return AgentProfile.Claude;
         foreach (var provider in new[] { AgentProfile.Gemini, AgentProfile.GitHubCopilot, AgentProfile.Antigravity, AgentProfile.Kiro, AgentProfile.Qwen, AgentProfile.Kimi, AgentProfile.Muse })
         {

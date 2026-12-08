@@ -19,6 +19,9 @@ public sealed class AppServerSessionRunner(SessionStore store, IAppServerRunner?
         {
             settings = await store.ApplyWorkspaceAsync(key, settings, token).ConfigureAwait(false);
             var existing = await store.FindExecutionBindingAsync(key, token).ConfigureAwait(false);
+            if (existing is { } attached && attached.HasLocalCodexProvenance() &&
+                !SessionStore.IsLocalCodexChatBindingValid(attached, key, settings))
+                return new AgentRunResult(false, -1, "", "The attached Codex session is no longer available in this chat.");
             prompt = await store.PrepareHandoffPromptAsync(key, prompt, token).ConfigureAwait(false);
             if (existing?.AgentPermissionMode is not null)
                 settings = settings with { AgentPermissionMode = existing.AgentPermissionMode };
@@ -28,14 +31,19 @@ public sealed class AppServerSessionRunner(SessionStore store, IAppServerRunner?
             var executable = NormalizeExecutable(settings.AgentExecutable, workspace);
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             if (existing is not null &&
-                (existing.AgentArguments != "app-server" ||
+                (existing.AgentArguments is not ("app-server" or SessionStore.LocalCodexMarker) ||
                 !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(existing.WorkspaceRoot)), workspace, comparison) ||
                 !string.Equals(existing.AgentExecutable, executable, comparison)))
                 throw new InvalidOperationException("The saved session belongs to another mode, workspace, or executable. Detach it before changing settings.");
 
             if (options?.SessionId is not null && options.SessionId != existing?.SessionId)
                 throw new ArgumentException("A session ID must come from the saved conversation binding.", nameof(options));
-            var effectiveOptions = (options ?? new AppServerRunOptions()) with { SessionId = existing?.SessionId };
+            if (options?.LocalCodexResume is not null)
+                throw new ArgumentException("A local session must come from the saved conversation binding.", nameof(options));
+            var localCodex = existing is { LocalCodexConfig: { } config }
+                ? new LocalCodexSession(Guid.Parse(existing.SessionId), workspace, config, null, existing.UpdatedAt) : null;
+            var effectiveOptions = (options ?? new AppServerRunOptions()) with
+            { SessionId = existing?.SessionId, LocalCodexResume = localCodex };
             var effectiveEffort = existing?.ReasoningEffort ??
                 (existing?.Model is null || string.Equals(AgentProfile.NormalizeModel(existing.Model), AgentProfile.NormalizeModel(settings.AgentModel), StringComparison.Ordinal)
                     ? AgentProfile.NormalizeReasoningEffort(settings.AgentReasoningEffort) : null);
@@ -50,10 +58,11 @@ public sealed class AppServerSessionRunner(SessionStore store, IAppServerRunner?
             // and its notes if turn/start was rejected or the returned workspace was wrong.
             if (!run.Result.Success && !run.PromptAccepted) return run.Result;
 
-            await store.SaveAsync(new SessionBinding(key, workspace, executable, "app-server", actualId.ToString("D"), DateTimeOffset.UtcNow,
+            await store.SaveAsync(new SessionBinding(key, workspace, executable, existing?.AgentArguments ?? "app-server", actualId.ToString("D"), DateTimeOffset.UtcNow,
                 existing?.Model, existing?.ReasoningEffort, existing?.ChatApprovalMode, existing?.ChatResultMode,
                 existing?.AgentPermissionMode, existing?.FirstApprovalFingerprint,
-                FirstApprovalComponents: existing?.FirstApprovalComponents), CancellationToken.None).ConfigureAwait(false);
+                FirstApprovalComponents: existing?.FirstApprovalComponents, LocalCodexConfig: existing?.LocalCodexConfig,
+                LocalCodexConnection: existing?.LocalCodexConnection), CancellationToken.None).ConfigureAwait(false);
             return run.Result;
         }, cancellationToken);
     }

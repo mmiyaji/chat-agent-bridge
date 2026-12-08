@@ -1,3 +1,4 @@
+using ChatAgentBridge.Core.AppServer;
 using ChatAgentBridge.Core.ClaudeCode;
 using ChatAgentBridge_Desktop.Localization;
 using Microsoft.UI.Xaml;
@@ -6,9 +7,19 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace ChatAgentBridge_Desktop;
 
+internal sealed record LocalSessionChoice(Guid Id, string Workspace, string? Title, DateTimeOffset LastUpdated,
+    LocalClaudeSession? Claude = null, LocalCodexSession? Codex = null)
+{
+    internal static LocalSessionChoice FromClaude(LocalClaudeSession session) =>
+        new(session.Id, session.Workspace, session.Title, session.LastUpdated, Claude: session);
+
+    internal static LocalSessionChoice FromCodex(LocalCodexSession session) =>
+        new(session.Id, session.Workspace, session.Title, session.LastUpdated, Codex: session);
+}
+
 internal static class LocalClaudeSessionPicker
 {
-    public static ComboBox Create(IReadOnlyList<LocalClaudeSession> sessions, string automationId)
+    public static ComboBox Create(IReadOnlyList<LocalSessionChoice> sessions, string automationId)
     {
         var picker = new ComboBox
         {

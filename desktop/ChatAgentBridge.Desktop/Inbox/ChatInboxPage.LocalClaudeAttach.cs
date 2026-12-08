@@ -1,3 +1,5 @@
+using ChatAgentBridge.Core;
+using ChatAgentBridge.Core.AppServer;
 using ChatAgentBridge.Core.ClaudeCode;
 using ChatAgentBridge_Desktop.Localization;
 using ChatAgentBridge_Desktop.Notifications;
@@ -40,7 +42,13 @@ public sealed partial class ChatInboxPage
                     ViewModel.LocalClaudeAttachError = DesktopText.Get(errorKey ?? "ClaudeAttachUnavailable");
                 return;
             }
-            var sessions = await Task.Run(() => LocalClaudeSessions.ListTrusted(current).ToArray());
+            var useCodex = AgentProfile.ResolveProvider(current) == AgentProfile.Codex;
+            var timeLeft = pending.ExpiresAt - DateTimeOffset.UtcNow;
+            if (timeLeft <= TimeSpan.Zero) return;
+            using var listDeadline = new CancellationTokenSource(timeLeft);
+            var sessions = useCodex
+                ? (await new LocalCodexSessions().ListTrustedAsync(current, listDeadline.Token)).Select(LocalSessionChoice.FromCodex).ToArray()
+                : await Task.Run(() => LocalClaudeSessions.ListTrusted(current).Select(LocalSessionChoice.FromClaude).ToArray(), listDeadline.Token);
             var requester = string.IsNullOrWhiteSpace(pending.Chat.UserDisplayName) ? pending.Chat.UserId
                 : $"{pending.Chat.UserDisplayName} ({pending.Chat.UserId})";
             if (!ReferenceEquals(ViewModel.LocalClaudeAttach, pending)) return;
@@ -57,7 +65,7 @@ public sealed partial class ChatInboxPage
             selectedFolderPanel.Children.Add(selectedFolder);
             var closed = new CheckBox
             {
-                Content = new TextBlock { Text = DesktopText.Get("LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = DesktopText.Get(useCodex ? "LocalCodexClosed" : "LocalClaudeClosed"), TextWrapping = TextWrapping.Wrap },
                 IsEnabled = sessions.Length != 0
             };
             AutomationProperties.SetAutomationId(closed, "ClaudeAttachClosed");
@@ -67,7 +75,11 @@ public sealed partial class ChatInboxPage
             var body = new StackPanel { Spacing = 12 };
             body.Children.Add(new TextBlock
             {
-                Text = DesktopText.Get("ClaudeAttachDetails", requester, pending.Chat.ChannelId, current.WorkspaceRoot),
+                Text = DesktopText.Get("ClaudeAttachDetails", pending.Chat.Provider switch
+                {
+                    "mattermost" => "Mattermost", "slack" => "Slack", "discord" => "Discord", _ => ""
+                }, requester, pending.Chat.ChannelId, current.WorkspaceRoot,
+                useCodex ? "Codex CLI" : "Claude Code CLI"),
                 TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
             body.Children.Add(choices);
@@ -107,7 +119,7 @@ public sealed partial class ChatInboxPage
                     var index = choices.SelectedIndex;
                     if (index < 0 || closed.IsChecked != true) return;
                     choices.IsEnabled = closed.IsEnabled = dialog.IsPrimaryButtonEnabled = false;
-                    e.Cancel = !await ViewModel.ApproveLocalClaudeAttachAsync(pending, sessions[index]);
+                    e.Cancel = !await ViewModel.ApproveLocalSessionAttachAsync(pending, sessions[index]);
                     if (e.Cancel) error.Text = DesktopText.Get("ClaudeAttachUnavailable");
                 }
                 catch (Exception) { error.Text = DesktopText.Get("ClaudeAttachUnavailable"); }

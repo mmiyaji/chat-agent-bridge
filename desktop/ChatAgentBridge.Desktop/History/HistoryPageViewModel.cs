@@ -178,8 +178,9 @@ public sealed record SessionHistoryRow(SessionBinding Binding, int ExecutionCoun
     public string ChannelId => Binding.Key.ChannelId;
     public string ThreadId => Binding.Key.ThreadId;
     public string Workspace => Binding.WorkspaceRoot;
-    public string Agent => Binding.NextAgentProvider is { } next ? DesktopText.Get("AgentSwitchPending", next) : Binding.AgentArguments == "app-server"
+    public string Agent => Binding.NextAgentProvider is { } next ? DesktopText.Get("AgentSwitchPending", next) : Binding.HasLocalCodexProvenance() || Binding.AgentArguments == "app-server"
         ? "Codex App Server"
+        : Binding.HasLocalClaudeProvenance() ? "Claude Code"
         : $"{Binding.AgentExecutable} {Binding.AgentArguments}".Trim();
     public string SessionId => Binding.SessionId;
     public string UserId => Binding.Key.UserId ?? DesktopText.Get("LegacyUnknownOwner");
@@ -271,7 +272,8 @@ public sealed record SessionHistoryRow(SessionBinding Binding, int ExecutionCoun
     {
         get
         {
-            if (string.Equals(Binding.AgentArguments, "app-server", StringComparison.Ordinal)) return "Codex App Server";
+            if (Binding.HasLocalCodexProvenance() || string.Equals(Binding.AgentArguments, "app-server", StringComparison.Ordinal)) return "Codex App Server";
+            if (Binding.HasLocalClaudeProvenance()) return "Claude Code";
             var provider = ConversationAgentService.ProviderOf(Binding);
             if (provider is not null)
                 return provider switch

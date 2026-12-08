@@ -69,7 +69,7 @@ try {
  function replies { (Invoke-RestMethod "$endpoint/test/results").replies }
  function shot($name){winapp ui screenshot -a $p.Id -w $hw.ToInt64() -o (Join-Path $root $name)|Out-Null}
  function assert($check,$message){if(!$check){throw $message}}
- function attach-badge { $chat=el NavChat; $chat -and $chat.Current.Name -like '*Claude Code connection request pending*' }
+ function attach-badge { $chat=el NavChat; $chat -and $chat.Current.Name -like '*Session connection request pending*' }
  function not-run { assert (!(Test-Path (Join-Path $data 'history.json')) -or !(Select-String -Quiet -Path (Join-Path $data 'history.json') -Pattern '"startedAt"')) 'A request ran before local approval' }
  go NavWorkbench; go OpenLocalClaudeSession
  $manualCombo=waitfor {el LocalClaudeSessionList} 'manual session picker'
@@ -95,7 +95,7 @@ try {
  send 'attach' 'ui-dm' 'alice' 'stale-post' '' $false ([DateTimeOffset]::UtcNow.AddMinutes(-11).ToUnixTimeMilliseconds())
  [void](waitfor {replies|Where-Object message -like '*request is stale*'} 'expired remote post refused')
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'nested-post' 'old-root' $true
- [void](waitfor {replies|Where-Object message -like '*not as a thread reply*'} 'nested attach refused')
+ [void](waitfor {replies|Where-Object message -like '*not as a*reply*'} 'nested attach refused')
  go NavAbout
  send '@cc-agent-bot attach' 'ui-dm' 'alice' 'attach-root' '' $true
  [void](waitfor {replies|Where-Object message -like '*expires in 10 minutes*'} 'DM queued')

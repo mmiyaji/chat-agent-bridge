@@ -113,7 +113,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="ApprovalPending" xml:space="preserve"><value>承認待ち</value></data>
   <data name="NavChatPendingBadge" xml:space="preserve"><value>承認待ち {0} 件</value></data>
-  <data name="NavChatPendingAttach" xml:space="preserve"><value>Claude Codeの接続依頼 1 件</value></data>
+  <data name="NavChatPendingAttach" xml:space="preserve"><value>セッションの接続依頼あり</value></data>
   <data name="NavChatPendingAccessibility" xml:space="preserve"><value>{0}、{1}</value></data>
   <data name="ApprovalRunning" xml:space="preserve"><value>実行中</value></data>
   <data name="ApprovalCompleted" xml:space="preserve"><value>完了</value></data>
@@ -579,7 +579,7 @@
   <data name="ChatInputTextReply" xml:space="preserve"><value>回答: !cab answer {0} {1} 回答内容</value></data>
   <data name="ChatInputOptionReply" xml:space="preserve"><value>選択肢の番号で回答: !cab answer {0} {1} 1</value></data>
   <data name="ChatInputOtherReply" xml:space="preserve"><value>別の回答: !cab answer {0} {1} other 回答内容</value></data>
-  <data name="ChatControlHelp" xml:space="preserve"><value>!cab &lt;依頼&gt;  依頼を送る。同じスレッドへの返信で続ける&#10;!cab agent  CLI切り替えの案内&#10;!cab model [list|モデルID|default]  モデルを確認・変更&#10;!cab status / !cab stop  状態を確認・停止&#10;!cab folder "パス" / !cab worktree 名前  作業先の変更を申請&#10;!cab remember 内容 / !cab memory / !cab forget 番号|all  チャンネルメモ&#10;!cab usage  利用状況&#10;!cab schedule add daily 09:00 依頼 / list / remove 番号  定時実行&#10;!cab approve CODE / !cab reject CODE  承認・拒否&#10;!cab answer CODE 質問番号 選択肢番号|回答|other 回答  質問に回答&#10;チャットで承認・回答するには共有設定が必要です。コードは5分間有効です。&#10;自分の依頼だけが対象です。</value></data>
+  <data name="ChatControlHelp" xml:space="preserve"><value>!cab &lt;依頼&gt;  依頼を送る。同じスレッドへの返信で続ける&#10;!cab attach  1対1 DMで既存セッションの接続を依頼&#10;!cab agent  CLI切り替えの案内&#10;!cab model [list|モデルID|default]  モデルを確認・変更&#10;!cab status / !cab stop  状態を確認・停止&#10;!cab folder "パス" / !cab worktree 名前  作業先の変更を申請&#10;!cab remember 内容 / !cab memory / !cab forget 番号|all  チャンネルメモ&#10;!cab usage  利用状況&#10;!cab schedule add daily 09:00 依頼 / list / remove 番号  定時実行&#10;!cab approve CODE / !cab reject CODE  承認・拒否&#10;!cab answer CODE 質問番号 選択肢番号|回答|other 回答  質問に回答&#10;チャットで承認・回答するには共有設定が必要です。コードは5分間有効です。&#10;自分の依頼だけが対象です。</value></data>
   <data name="MattermostInboxApprovalWaiting" xml:space="preserve"><value>この依頼は承認待ちです。依頼した本人が ✅ で承認、❌ で拒否できます。</value></data>
   <data name="WorktreeNameInstruction" xml:space="preserve"><value>!cab worktree 名前 の形式で指定してください。名前は英数字・ドット・アンダースコア・ハイフンの1〜40文字で、先頭にドットとハイフンは使えません。</value></data>
   <data name="WorktreeChangedOutput" xml:space="preserve"><value>作業フォルダーをgit worktree {0}（ブランチ {1}）に切り替えました。次の依頼は新しいAI会話として開始します。</value></data>
@@ -1184,26 +1184,36 @@
   <data name="LocalClaudeWorkspaceAccessible" xml:space="preserve"><value>対象の作業フォルダー：{0}</value></data>
   <data name="LocalClaudeListPlaceholder" xml:space="preserve"><value>セッションを選択</value></data>
   <data name="LocalClaudeSessionMetadata" xml:space="preserve"><value>更新 {0} · ID {1}</value></data>
-  <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>CABとの1対1のMattermost DMで !cab attach を使ってください。</value></data>
+  <data name="ClaudeAttachDmOnly" xml:space="preserve"><value>CABとの1対1 DM（Mattermost・Slack・Discord）で !cab attach を使ってください。</value></data>
   <data name="ClaudeAttachUnavailable" xml:space="preserve"><value>依頼またはセッションを利用できません。現在の作業フォルダーの許可を確認し、元のCLIを閉じてからお試しください。</value></data>
   <data name="ClaudeAttachReviewExpired" xml:space="preserve"><value>この依頼は終了しています。DMから新しい接続依頼を送ってください。</value></data>
-  <data name="ClaudeAttachReviewConnection" xml:space="preserve"><value>Mattermostの接続が完了してから、もう一度お試しください。</value></data>
+  <data name="ClaudeAttachReviewConnection" xml:space="preserve"><value>チャットが接続されてから、もう一度お試しください。</value></data>
   <data name="ClaudeAttachReviewBusy" xml:space="preserve"><value>実行中の処理が終わってから、この依頼を確認してください。</value></data>
   <data name="ClaudeAttachReviewSettingsChanged" xml:space="preserve"><value>依頼後に設定または許可範囲が変わりました。この依頼を却下し、DMから新しい依頼を送ってください。</value></data>
   <data name="ClaudeAttachReviewWorkspace" xml:space="preserve"><value>現在の作業フォルダーが許可されていません。「エージェント設定」で確認し、DMから新しい依頼を送ってください。</value></data>
   <data name="ClaudeAttachWaiting" xml:space="preserve"><value>PCのCABで接続の確認を待っています。まだ実行していません。</value></data>
   <data name="ClaudeAttachExisting" xml:space="preserve"><value>このスレッドには既存の会話があります。DMで新しいメッセージとして !cab attach を送ってください。</value></data>
-  <data name="ClaudeAttachQueued" xml:space="preserve"><value>PCのCABで接続するClaude Codeセッションを選んでください。依頼は10分で失効します。接続後は、このスレッド内で返信してください。</value></data>
-  <data name="ClaudeAttachConnected" xml:space="preserve"><value>接続しました。このスレッドに返信するとClaude Codeの会話を続けられます。</value></data>
+  <data name="ClaudeAttachQueued" xml:space="preserve"><value>PCのCABで接続するセッションを選んでください。依頼は10分で失効します。接続後は、このスレッドに返信してください。</value></data>
+  <data name="ClaudeAttachConnected" xml:space="preserve"><value>接続しました。このスレッドに返信すると、選んだ会話を続けられます。</value></data>
   <data name="ClaudeAttachConnectedLocally" xml:space="preserve"><value>セッションは接続しましたが、DMに確認を送れませんでした。</value></data>
-  <data name="ClaudeAttachDetails" xml:space="preserve"><value>Mattermostユーザー：{0}&#10;DM：{1}&#10;初期作業フォルダー：{2}&#10;候補はこのフォルダーに限定されません。信頼済みフォルダーとその配下の対話型セッションを表示します。&#10;&#10;過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
+  <data name="ClaudeAttachDetails" xml:space="preserve"><value>接続先：{0} の1対1 DM&#10;依頼者：{1}&#10;DM：{2}&#10;既定の作業フォルダー：{3}&#10;使用するCLI：{4}&#10;&#10;表示するのは信頼済みフォルダー内の対話型セッションです。過去のメッセージは投稿しませんが、今後の回答で過去の会話に触れることがあります。この相手に内容を共有してよい場合だけ接続してください。</value></data>
   <data name="ClaudeAttachDeclined" xml:space="preserve"><value>PC側で依頼を却下しました。セッションは接続していません。</value></data>
-  <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>!cab attach はスレッドへの返信ではなく、1対1のMattermost DMに新しいメッセージとして送ってください。</value></data>
+  <data name="ClaudeAttachTopLevelOnly" xml:space="preserve"><value>!cab attach は返信ではなく、1対1 DMに新しいメッセージとして送ってください。</value></data>
   <data name="ClaudeAttachExpired" xml:space="preserve"><value>この依頼は古すぎます。DMに新しい !cab attach を送ってください。</value></data>
-  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>信頼済みフォルダーとその配下に、対話型のClaude Code CLIで始めたセッションが見つかりませんでした。</value></data>
+  <data name="ClaudeAttachNoInteractiveSession" xml:space="preserve"><value>信頼済みフォルダーとその配下に、選択中のCLIで始めた対話型セッションが見つかりませんでした。</value></data>
   <data name="ClaudeAttachSelectedFolder" xml:space="preserve"><value>選択したセッションの作業フォルダー</value></data>
   <data name="ClaudeAttachSelectedFolderAccessible" xml:space="preserve"><value>選択したセッションの作業フォルダー：{0}</value></data>
-  <data name="ClaudeAttachTitle" xml:space="preserve"><value>Claude Codeの接続依頼</value></data>
+  <data name="ClaudeAttachTitle" xml:space="preserve"><value>セッションの接続依頼</value></data>
   <data name="ClaudeAttachApprove" xml:space="preserve"><value>このDMに接続</value></data>
   <data name="ClaudeAttachNotification" xml:space="preserve"><value>CABを開き、接続先とセッションを確認してください。まだ実行していません。</value></data>
+  <data name="LocalSessionAttachQueuedDiscord" xml:space="preserve"><value>PCのCABで接続するセッションを選んでください。依頼は10分で失効します。接続後はDiscordの「返信」で元の接続依頼に返信してください。</value></data>
+  <data name="LocalSessionAttachConnectedDiscord" xml:space="preserve"><value>接続しました。Discordの「返信」で元の接続依頼に返信すると、選んだ会話を続けられます。</value></data>
+  <data name="LocalCodexClosed" xml:space="preserve"><value>元のCodex CLIを閉じました</value></data>
+  <data name="LocalCodexAttachNeedsAppServer" xml:space="preserve"><value>Codexの会話を接続するには、PCのCABのエージェント設定で「実行中の操作許可・質問を画面で受け取る（Codex専用）」をオンにしてから、接続を依頼し直してください。</value></data>
+  <data name="LocalCodexWarningBody" xml:space="preserve"><value>元のCLIを閉じてから再開してください。起動中のセッションを完全には検出できません。</value></data>
+  <data name="LocalCodexEmpty" xml:space="preserve"><value>この作業フォルダーに、対話型のCodex CLIで始めたセッションが見つかりませんでした。</value></data>
+  <data name="LocalCodexTitle" xml:space="preserve"><value>Codex CLIの続きから開く</value></data>
+  <data name="LocalCodexUse" xml:space="preserve"><value>会話を選んだあと、続きの依頼を書いて「実行」を押します。チャットには接続しません。</value></data>
+  <data name="LocalCodexBusy" xml:space="preserve"><value>元のCodex CLIを閉じてからお試しください。</value></data>
+  <data name="LocalCodexUnavailable" xml:space="preserve"><value>このCodexセッションを利用できません。作業フォルダーと元のCLIを確認してください。</value></data>
 </root>
