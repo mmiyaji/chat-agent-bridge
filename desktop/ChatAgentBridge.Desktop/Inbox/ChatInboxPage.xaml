@@ -67,7 +67,8 @@
                      x:Uid="ClaudeAttachNotice" Severity="Informational" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ClaudeAttachNotice">
                 <StackPanel Spacing="8" Margin="0,0,0,12">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Click="ReviewLocalClaudeAttach_Click" x:Uid="ClaudeAttachReviewButton" AutomationProperties.AutomationId="ClaudeAttachReviewButton" />
+                        <Button Click="ReviewLocalClaudeAttach_Click" x:Uid="ClaudeAttachReviewButton" AutomationProperties.AutomationId="ClaudeAttachReviewButton"
+                                Style="{StaticResource AccentButtonStyle}" />
                         <Button Click="DismissLocalClaudeAttach_Click" x:Uid="ClaudeAttachDismissButton" AutomationProperties.AutomationId="ClaudeAttachDismissButton" />
                     </StackPanel>
                     <TextBlock Text="{x:Bind ViewModel.LocalClaudeAttachError, Mode=OneWay}" TextWrapping="Wrap"
