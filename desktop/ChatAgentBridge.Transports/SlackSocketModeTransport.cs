@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -178,8 +179,7 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
                 if (!ChatConnectionPolicy.Matches("slack", currentSettings, settings)) continue;
                 var request = await ParseRequestAsync(evt, _botUserId, currentSettings, sessions, cancellationToken, continuations).ConfigureAwait(false);
                 if (request is null || !_seen.TryAdd(request.MessageId)) continue;
-                // Remember before delivery so live follow-ups in a brand-new thread are accepted while the first run is active.
-                continuations.Remember(ChatSessionScope.Create("slack", request.ChannelId, request.ThreadId, request.UserId));
+                RememberChatContinuation(continuations, request);
                 await onRequest(request, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -312,14 +312,18 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
         if (!TryString(evt, "type", out var eventType) || !TryString(evt, "channel", out var channel) ||
             !TryString(evt, "user", out var user) || !TryString(evt, "text", out var text) ||
             !TryString(evt, "ts", out var timestamp)) return null;
-        if (string.Equals(user, botUserId, StringComparison.Ordinal) || evt.TryGetProperty("bot_id", out _)) return null;
+        if (string.Equals(user, botUserId, StringComparison.Ordinal) || evt.TryGetProperty("bot_id", out _) ||
+            evt.TryGetProperty("bot_profile", out _)) return null;
         if (evt.TryGetProperty("subtype", out var subtype) && subtype.ValueKind == JsonValueKind.String &&
             !string.IsNullOrWhiteSpace(subtype.GetString()) && !string.Equals(subtype.GetString(), "file_share", StringComparison.Ordinal)) return null;
         if (eventType != "app_mention" && eventType != "message") return null;
 
         var threadTimestamp = TryString(evt, "thread_ts", out var thread) ? thread : null;
         var isThreadReply = !string.IsNullOrWhiteSpace(threadTimestamp) && threadTimestamp != timestamp;
-        var isDirectMessage = TryString(evt, "channel_type", out var channelType) && channelType == "im";
+        // Slack delivers DMs as message.im (inner type "message"). A channel ID prefix,
+        // the absence of guild metadata, and the presence of a mention are not DM proof.
+        var isDirectMessage = eventType == "message" && TryString(evt, "channel_type", out var channelType) &&
+            channelType == "im";
         var mentionsBot = ContainsBotMention(text, botUserId);
         var hasTrigger = StartsWithTrigger(text);
         if (eventType == "message" && (!isThreadReply || (!allowPlainThreadReplies && !hasTrigger && !mentionsBot)) &&
@@ -328,6 +332,12 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
 
         var root = threadTimestamp ?? timestamp;
         var normalized = Regex.Replace(text, "<@[A-Z0-9]+>", " ", RegexOptions.IgnoreCase).Trim();
+        if (isDirectMessage && allowDirectMessages && !isThreadReply && IsLeadingBotAttach(text, botUserId))
+            normalized = "!cab attach";
+        else if (ChatControlCommand.IsAttachCommand(normalized) &&
+            ChatControlCommand.Parse(normalized).Kind == ChatControlCommandKind.Attach &&
+            ChatControlCommand.Parse(text).Kind != ChatControlCommandKind.Attach)
+            return null; // Stripping an unrelated mention must not synthesize the attach command.
         if (StartsWithTrigger(normalized) && !AgentChatCommand.TryParse(normalized, out _) && !ChatControlCommand.IsAttachCommand(normalized))
             normalized = normalized[Trigger.Length..].Trim();
         if (normalized.Length == 0) return null;
@@ -336,7 +346,8 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
         {
             IncomingFiles = files,
             IncomingFilesError = filesError,
-            IsDirectMessage = isDirectMessage
+            IsDirectMessage = isDirectMessage,
+            ProviderCreatedAt = ParseMessageCreatedAt(timestamp)
         };
     }
 
@@ -348,6 +359,9 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
         if (request is not null)
         {
             if (ChatAccessPolicy.IsAllowedRequest(settings, "slack", request.UserId, request.ChannelId, request.ThreadId, isDirectMessage: request.IsDirectMessage)) return request;
+            // Attaching a local conversation requires an already allowed requester. Do not
+            // reinterpret it as an ordinary access request that can start an unrelated run.
+            if (ChatControlCommand.IsAttachCommand(request.Text)) return null;
             return ChatAccessPolicy.IsAllowedScope(settings, "slack", request.ChannelId, request.ThreadId, isDirectMessage: request.IsDirectMessage)
                 ? request with { IsAccessRequest = true } : null;
         }
@@ -359,6 +373,37 @@ public sealed partial class SlackSocketModeTransport : IChatTransport, IChatProg
         if (continuations?.Contains(key) == true) return continuation;
         return await sessions.FindAsync(key, cancellationToken).ConfigureAwait(false) is not null ||
             await sessions.FindWorkspaceAsync(key, cancellationToken).ConfigureAwait(false) is not null ? continuation : null;
+    }
+
+    internal static void RememberChatContinuation(SlackContinuationTracker continuations, ChatRequest request)
+    {
+        // Normal live follow-ups can arrive during the first run. An attach command is
+        // different: the owner can send a plain thread reply only after CAB saved the binding.
+        if (!ChatControlCommand.IsAttachCommand(request.Text))
+            continuations.Remember(ChatSessionScope.Create("slack", request.ChannelId, request.ThreadId, request.UserId));
+    }
+
+    private static bool IsLeadingBotAttach(string text, string? botUserId)
+    {
+        if (string.IsNullOrWhiteSpace(botUserId)) return false;
+        var value = text.AsSpan().Trim();
+        var mention = $"<@{botUserId}>";
+        return value.StartsWith(mention, StringComparison.OrdinalIgnoreCase) && value.Length > mention.Length &&
+            char.IsWhiteSpace(value[mention.Length]) &&
+            value[mention.Length..].Trim().Equals("attach", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static DateTimeOffset? ParseMessageCreatedAt(string timestamp)
+    {
+        var separator = timestamp.IndexOf('.');
+        if (separator <= 0 || !long.TryParse(timestamp.AsSpan(0, separator), NumberStyles.None,
+                CultureInfo.InvariantCulture, out var seconds) || seconds is <= 0 or > 253402300799)
+            return null;
+        var fraction = timestamp[(separator + 1)..];
+        if (fraction.Length is < 1 or > 6 || !int.TryParse(fraction.PadRight(6, '0'), NumberStyles.None,
+                CultureInfo.InvariantCulture, out var microseconds))
+            return null;
+        return DateTimeOffset.FromUnixTimeSeconds(seconds).AddTicks(microseconds * 10L);
     }
 
     private async Task<T> SlackApiAsync<T>(string method, string token, object? body, CancellationToken ct)
