@@ -216,6 +216,7 @@ public sealed partial class ChatInboxViewModel
         OnPropertyChanged(nameof(ConnectionOverviewTarget));
         OnPropertyChanged(nameof(ConnectionTone));
         OnPropertyChanged(nameof(ShowConnectionSummaryStatus));
+        OnPropertyChanged(nameof(ConnectionSummaryStatus));
         OnPropertyChanged(nameof(ConnectionLabel));
         NotifyConnectionHeader();
         OnPropertyChanged(nameof(ShowChatSetupNotice));

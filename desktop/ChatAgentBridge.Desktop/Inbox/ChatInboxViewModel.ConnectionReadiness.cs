@@ -117,6 +117,7 @@ public sealed partial class ChatInboxViewModel
         OnPropertyChanged(nameof(IsDiscordReadyToConnect));
         OnPropertyChanged(nameof(HasAnyChatProviderReady));
         OnPropertyChanged(nameof(ShowConnectionSummaryStatus));
+        OnPropertyChanged(nameof(ConnectionSummaryStatus));
         NotifyConnectionHeader();
         OnPropertyChanged(nameof(ShowChatSetupNotice));
         OnPropertyChanged(nameof(MattermostConnectionSetupHint));
