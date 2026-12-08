@@ -12,6 +12,15 @@ public sealed partial class MainPage
     private FeatureTipsStore? _featureTips;
     private bool _featureTipsAttached;
     private bool _chatConnectTipShown;
+    private TeachingTip? _currentChatConnectTip;
+    private bool _chatConnectTipSuspended;
+
+    private void SuspendChatConnectTipForLocalPicker()
+    {
+        if (_currentChatConnectTip is not { IsOpen: true } tip) return;
+        _chatConnectTipSuspended = true;
+        tip.IsOpen = false;
+    }
 
     // A Gallery-style one-time tip: once setup is done, point at Chat until the user has connected or dismissed it.
     private void InitializeFeatureTips()
@@ -43,7 +52,7 @@ public sealed partial class MainPage
             await App.PortableUpdates.InitializeAsync();
             if (App.PortableUpdates.IsDownloaded) return;
         }
-        if (InboxPage.ViewModel.IsConnected || Content is not Panel root) return;
+        if (InboxPage.ViewModel.IsConnected || _localClaudePickerOpen || Content is not Panel root) return;
 
         var chat = MainNavigation.MenuItems.OfType<NavigationViewItem>().First(item => item.Tag as string == "chat");
         var tip = new TeachingTip
@@ -64,10 +73,13 @@ public sealed partial class MainPage
         tip.Closed += async (_, _) =>
         {
             root.Children.Remove(tip);
+            _currentChatConnectTip = null;
             QueueFooterBadgeLayout();
+            if (_chatConnectTipSuspended) return;
             try { await _featureTips.MarkSeenAsync(ChatConnectTip); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         };
+        _currentChatConnectTip = tip;
         root.Children.Add(tip);
         tip.IsOpen = true;
     }

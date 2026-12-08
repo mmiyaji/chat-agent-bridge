@@ -1177,4 +1177,8 @@
   <data name="LocalClaudeEmpty" xml:space="preserve"><value>この作業フォルダーには、保存済みセッションがありません。</value></data>
   <data name="LocalClaudeBusy" xml:space="preserve"><value>このセッションはまだ開いています。元のCLIを閉じてから、チェックを入れ直してください。</value></data>
   <data name="LocalClaudeUnavailable" xml:space="preserve"><value>セッションを安全に再開できるか確認できません。元のCLIを閉じて、この一覧を開き直してください。解決しない場合は作業フォルダーとClaude Codeの設定を確認してください。</value></data>
+  <data name="LocalClaudeWorkspace" xml:space="preserve"><value>対象の作業フォルダー</value></data>
+  <data name="LocalClaudeWorkspaceAccessible" xml:space="preserve"><value>対象の作業フォルダー：{0}</value></data>
+  <data name="LocalClaudeListPlaceholder" xml:space="preserve"><value>セッションを選択</value></data>
+  <data name="LocalClaudeSessionMetadata" xml:space="preserve"><value>更新 {0} · ID {1}</value></data>
 </root>

@@ -235,7 +235,7 @@ You can also inspect live output and stop a request on the PC.
 
 ### Continue a saved Claude Code session locally
 
-In the workbench, choose **Open a Claude Code session**. Close the original CLI, then pick a conversation saved in the current working folder. Selecting it does not run the agent or connect to a chat service. **Run** resumes the same session ID.
+In the workbench, choose **Open a Claude Code session**. Close the original CLI, then pick a conversation saved in the working folder shown above the list. Each entry shows its last update and a short session ID. Selecting it does not run the agent or connect to a chat service. **Run** resumes the same session ID.
 
 Opening the same session twice can split the history even if the source terminal is idle. Close it first: CAB cannot detect every running process. Continuation uses CAB’s saved execution permissions, just like a new manual run.
 

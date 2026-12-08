@@ -13,21 +13,46 @@ public sealed partial class MainPage
 
     private async void OpenLocalClaudeSession_Click(object sender, RoutedEventArgs args)
     {
-        if (_localClaudePickerOpen || !ViewModel.CanSelectLocalClaudeResume) return;
+        if (_localClaudePickerOpen || !ViewModel.CanSelectLocalClaudeResume || ViewModel.PersistedSettings is not { } settings)
+            return;
         _localClaudePickerOpen = true;
+        SuspendChatConnectTipForLocalPicker();
         try
         {
             var sessions = await ViewModel.LoadLocalClaudeSessionsAsync();
-            if (!ViewModel.CanSelectLocalClaudeResume) return;
+            if (!ViewModel.CanSelectLocalClaudeResume || !ReferenceEquals(settings, ViewModel.PersistedSettings)) return;
+
+            var folderLabel = DesktopText.Get("LocalClaudeWorkspace");
+            var path = new TextBlock
+            {
+                Text = settings.WorkspaceRoot,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true
+            };
+            AutomationProperties.SetAutomationId(path, "LocalClaudeWorkspacePath");
+            AutomationProperties.SetName(path, DesktopText.Get("LocalClaudeWorkspaceAccessible", settings.WorkspaceRoot));
+            var workspace = new StackPanel
+            {
+                Spacing = 3,
+                Children =
+                {
+                    new TextBlock { Text = folderLabel, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+                    path
+                }
+            };
             var choices = new ComboBox
             {
                 Header = DesktopText.Get("LocalClaudeListLabel"),
+                PlaceholderText = DesktopText.Get("LocalClaudeListPlaceholder"),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                ItemsSource = sessions.Select(session => $"{session.Title ?? DesktopText.Get("LocalClaudeUntitled")} · {session.LastUpdated.ToLocalTime():g} · {session.Id.ToString("D")[..8]}").ToArray(),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 MaxDropDownHeight = 240,
                 IsEnabled = sessions.Count > 0
             };
+            foreach (var session in sessions)
+                choices.Items.Add(CreateLocalClaudeChoice(session));
             AutomationProperties.SetAutomationId(choices, "LocalClaudeSessionList");
+
             var warning = new InfoBar
             {
                 IsOpen = true,
@@ -43,12 +68,15 @@ public sealed partial class MainPage
                 IsEnabled = sessions.Count > 0
             };
             AutomationProperties.SetAutomationId(closed, "LocalClaudeClosed");
-            var feedback = new TextBlock
-            {
-                Text = sessions.Count == 0 ? DesktopText.Get("LocalClaudeEmpty") : "",
-                TextWrapping = TextWrapping.Wrap
-            };
+            var feedback = new TextBlock { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
             AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
+            void SetFeedback(string message)
+            {
+                feedback.Text = message;
+                feedback.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            }
+            if (sessions.Count == 0) SetFeedback(DesktopText.Get("LocalClaudeEmpty"));
+
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
@@ -67,16 +95,25 @@ public sealed partial class MainPage
                         Children =
                         {
                             new TextBlock { Text = DesktopText.Get("LocalClaudeUse"), TextWrapping = TextWrapping.Wrap },
-                            warning, choices, feedback, closed
+                            workspace, choices, feedback, warning, closed
                         }
                     }
                 }
             };
             AutomationProperties.SetAutomationId(dialog, "LocalClaudePicker");
             void Refresh() => dialog.IsPrimaryButtonEnabled = choices.SelectedIndex >= 0 && closed.IsChecked == true;
-            choices.SelectionChanged += (_, _) => { closed.IsChecked = false; feedback.Text = ""; Refresh(); };
+            choices.SelectionChanged += (_, _) => { closed.IsChecked = false; SetFeedback(""); Refresh(); };
             closed.Checked += (_, _) => Refresh();
             closed.Unchecked += (_, _) => Refresh();
+            if (ViewModel.LocalClaudeResume is { } selected)
+            {
+                for (var index = 0; index < sessions.Count; index++)
+                {
+                    if (sessions[index].Id != selected.Id) continue;
+                    choices.SelectedIndex = index;
+                    break;
+                }
+            }
             dialog.PrimaryButtonClick += async (_, e) =>
             {
                 var deferral = e.GetDeferral();
@@ -84,14 +121,19 @@ public sealed partial class MainPage
                 try
                 {
                     if (choices.SelectedIndex < 0 || closed.IsChecked != true) return;
+                    choices.IsEnabled = closed.IsEnabled = false;
                     var availability = await ViewModel.SelectLocalClaudeResumeAsync(sessions[choices.SelectedIndex]);
                     if (availability == LocalClaudeAvailability.Ready) { e.Cancel = false; return; }
-                    feedback.Text = DesktopText.Get(availability == LocalClaudeAvailability.InUse
-                        ? "LocalClaudeBusy" : "LocalClaudeUnavailable");
+                    SetFeedback(DesktopText.Get(availability == LocalClaudeAvailability.InUse
+                        ? "LocalClaudeBusy" : "LocalClaudeUnavailable"));
                     closed.IsChecked = false;
                 }
-                catch { feedback.Text = DesktopText.Get("LocalClaudeUnavailable"); closed.IsChecked = false; }
-                finally { deferral.Complete(); }
+                catch { SetFeedback(DesktopText.Get("LocalClaudeUnavailable")); closed.IsChecked = false; }
+                finally
+                {
+                    choices.IsEnabled = closed.IsEnabled = sessions.Count > 0;
+                    deferral.Complete();
+                }
             };
             await dialog.ShowAsync();
         }
@@ -106,6 +148,29 @@ public sealed partial class MainPage
                 }.ShowAsync();
         }
         finally { _localClaudePickerOpen = false; }
+    }
+
+    private static ComboBoxItem CreateLocalClaudeChoice(LocalClaudeSession session)
+    {
+        var title = session.Title ?? DesktopText.Get("LocalClaudeUntitled");
+        var metadata = DesktopText.Get("LocalClaudeSessionMetadata", session.LastUpdated.ToLocalTime().ToString("g"), session.Id.ToString("D")[..8]);
+        var titleLine = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
+        var item = new ComboBoxItem
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    titleLine,
+                    new TextBlock { Text = metadata, FontSize = 12, TextWrapping = TextWrapping.Wrap }
+                }
+            }
+        };
+        ToolTipService.SetToolTip(titleLine, title);
+        AutomationProperties.SetName(item, $"{title}. {metadata}");
+        return item;
     }
 
     private void ClearLocalClaudeSession_Click(object sender, RoutedEventArgs args)
