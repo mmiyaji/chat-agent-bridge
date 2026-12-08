@@ -88,12 +88,8 @@ public sealed class AgentRunner : IAgentRunner
             if (availability != ClaudeCode.LocalClaudeAvailability.Ready)
                 return new AgentRunResult(false, -1, "", CoreText.Get(availability == ClaudeCode.LocalClaudeAvailability.InUse
                     ? "LocalClaudeResumeInUse" : "LocalClaudeResumeUnavailable"));
-            // Do not inherit an unknown terminal permission mode for an external conversation.
-            settings = settings with
-            {
-                AgentArguments = $"--resume {localResume.Id:D}",
-                AgentPermissionMode = localResume.AllowEdits ? "workspace-write" : "read-only"
-            };
+            // Only change the session target; use the same permission policy as a new manual run.
+            settings = settings with { AgentArguments = $"--resume {localResume.Id:D}" };
         }
         var result = AgentProfile.GetExecutionKind(provider) switch
         {

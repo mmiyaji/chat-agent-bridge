@@ -18,7 +18,7 @@ public partial class MainPageViewModel
     public bool CanSelectLocalClaudeResume => ShowLocalClaudeResume && CanRun();
     public bool HasLocalClaudeResume => LocalClaudeResume is not null;
     public string LocalClaudeResumeSummary => LocalClaudeResume is { } session
-        ? ViewModelText.Get(session.AllowEdits ? "LocalClaudeSelectedEdits" : "LocalClaudeSelected", session.Title ?? session.Id.ToString("D")[..8])
+        ? ViewModelText.Get("LocalClaudeSelected", session.Title ?? session.Id.ToString("D")[..8])
         : "";
 
     internal async Task<IReadOnlyList<LocalClaudeSession>> LoadLocalClaudeSessionsAsync()

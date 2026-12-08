@@ -43,12 +43,6 @@ public sealed partial class MainPage
                 IsEnabled = sessions.Count > 0
             };
             AutomationProperties.SetAutomationId(closed, "LocalClaudeClosed");
-            var edits = new CheckBox
-            {
-                Content = new TextBlock { Text = DesktopText.Get("LocalClaudeAllowEdits"), TextWrapping = TextWrapping.Wrap },
-                IsEnabled = sessions.Count > 0
-            };
-            AutomationProperties.SetAutomationId(edits, "LocalClaudeAllowEdits");
             var feedback = new TextBlock
             {
                 Text = sessions.Count == 0 ? DesktopText.Get("LocalClaudeEmpty") : "",
@@ -73,14 +67,14 @@ public sealed partial class MainPage
                         Children =
                         {
                             new TextBlock { Text = DesktopText.Get("LocalClaudeUse"), TextWrapping = TextWrapping.Wrap },
-                            warning, choices, feedback, closed, edits
+                            warning, choices, feedback, closed
                         }
                     }
                 }
             };
             AutomationProperties.SetAutomationId(dialog, "LocalClaudePicker");
             void Refresh() => dialog.IsPrimaryButtonEnabled = choices.SelectedIndex >= 0 && closed.IsChecked == true;
-            choices.SelectionChanged += (_, _) => { closed.IsChecked = false; edits.IsChecked = false; feedback.Text = ""; Refresh(); };
+            choices.SelectionChanged += (_, _) => { closed.IsChecked = false; feedback.Text = ""; Refresh(); };
             closed.Checked += (_, _) => Refresh();
             closed.Unchecked += (_, _) => Refresh();
             dialog.PrimaryButtonClick += async (_, e) =>
@@ -90,7 +84,7 @@ public sealed partial class MainPage
                 try
                 {
                     if (choices.SelectedIndex < 0 || closed.IsChecked != true) return;
-                    var availability = await ViewModel.SelectLocalClaudeResumeAsync(sessions[choices.SelectedIndex] with { AllowEdits = edits.IsChecked == true });
+                    var availability = await ViewModel.SelectLocalClaudeResumeAsync(sessions[choices.SelectedIndex]);
                     if (availability == LocalClaudeAvailability.Ready) { e.Cancel = false; return; }
                     feedback.Text = DesktopText.Get(availability == LocalClaudeAvailability.InUse
                         ? "LocalClaudeBusy" : "LocalClaudeUnavailable");

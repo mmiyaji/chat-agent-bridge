@@ -1511,5 +1511,5 @@
   <data name="LocalClaudeOpen.AutomationProperties.Name" xml:space="preserve"><value>保存済みのClaude Codeセッションを開く</value></data>
   <data name="LocalClaudeClear.Content" xml:space="preserve"><value>選択を解除</value></data>
   <data name="LocalClaudeClear.AutomationProperties.Name" xml:space="preserve"><value>選んだClaude Codeセッションを解除</value></data>
-  <data name="LocalClaudeSelectedNotice.Message" xml:space="preserve"><value>「実行」で同じ会話を続けます。元のCLIは閉じたままにしてください。</value></data>
+  <data name="LocalClaudeSelectedNotice.Message" xml:space="preserve"><value>「実行」で、CABの実行権限を使って同じ会話を続けます。元のCLIは閉じたままにしてください。</value></data>
 </root>

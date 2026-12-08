@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace ChatAgentBridge.Core.ClaudeCode;
 
-public sealed record LocalClaudeSession(Guid Id, string Workspace, string ConfigDirectory, string? Title, DateTimeOffset LastUpdated, bool AllowEdits = false);
+public sealed record LocalClaudeSession(Guid Id, string Workspace, string ConfigDirectory, string? Title, DateTimeOffset LastUpdated);
 
 public enum LocalClaudeAvailability { Ready, InUse, Unknown, NotFound }
 
