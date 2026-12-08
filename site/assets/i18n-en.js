@@ -43,6 +43,7 @@ window.CAB_EN = {
  "f6.link": "See how to resume a conversation",
  "h.cliSession": "Continue a CLI conversation",
  "cliSession.intro": "CAB 1.2.0 or later can resume a Codex CLI or Claude Code conversation started in a terminal on the same Windows PC. For Codex, turn on Use Codex App Server in CAB’s agent settings.",
+ "cliSession.qwenPreview": "Qwen Code 0.29.6 is available as a preview. CAB appends to the original history. Do not open the same session in another terminal or script while CAB is using it.",
  "cliSession.local.title": "Resume in CAB on the PC",
  "cliSession.local.step1": "Close the original CLI session.",
  "cliSession.local.step2": "In CAB, choose Run manually → Open a CLI session and pick a conversation. If it was started elsewhere, switch to its working folder.",
