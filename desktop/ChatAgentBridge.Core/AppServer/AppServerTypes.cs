@@ -34,7 +34,8 @@ public sealed record AppServerRunOptions(
     Func<AppServerApproval, CancellationToken, Task<AppServerDecision>>? ApprovalHandler = null,
     Func<AppServerInput, CancellationToken, Task<IReadOnlyDictionary<string, string[]>?>>? InputHandler = null,
     IProgress<AgentRunProgress>? Progress = null,
-    Action<IActiveAgentTurn?>? ActiveTurnChanged = null);
+    Action<IActiveAgentTurn?>? ActiveTurnChanged = null,
+    ClaudeCode.LocalClaudeSession? LocalClaudeResume = null);
 
 public interface IActiveAgentTurn
 {

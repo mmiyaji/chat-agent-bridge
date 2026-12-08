@@ -58,6 +58,10 @@ public partial class MainPageViewModel : ObservableObject
         };
         PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(PersistedSettings)) RefreshLocalClaudeResume();
+            if (e.PropertyName is nameof(IsRunning) or nameof(IsLoading) or nameof(IsSettingsLoaded) or
+                nameof(HasUnsavedSettings) or nameof(IsSensitiveConfirmationPending) or nameof(HasManualWorkspaceError))
+                OnPropertyChanged(nameof(CanSelectLocalClaudeResume));
             if (IsSettingsDraftProperty(e.PropertyName)) RefreshSettingsDraftChanges(notifyEdited: true);
             if (e.PropertyName == nameof(IsLoading) && !IsLoading) RefreshSettingsDraftChanges();
             if (e.PropertyName is nameof(HasUnsavedSettings) or nameof(IsSensitiveConfirmationPending))
@@ -692,6 +696,7 @@ public partial class MainPageViewModel : ObservableObject
     {
         if (!CanRun() || _settings is null) return;
         var promptSnapshot = Prompt;
+        var claudeResumeSnapshot = LocalClaudeResume;
         // Execute the persisted projection even if a delayed picker/catalog callback
         // changes an editor after navigation to the workbench.
         var settingsSnapshot = _settings;
@@ -797,8 +802,8 @@ public partial class MainPageViewModel : ObservableObject
                         sessionId = run.SessionId;
                     }
                     else result = await _agentRunner.RunWithOptionsAsync(settingsSnapshot, promptSnapshot,
-                        new AppServerRunOptions(ApprovalHandler: ServerApprovalHandler, InputHandler: ServerInputHandler, Progress: progress),
-                        runCancellation.Token);
+                        new AppServerRunOptions(ApprovalHandler: ServerApprovalHandler, InputHandler: ServerInputHandler, Progress: progress,
+                            LocalClaudeResume: claudeResumeSnapshot), runCancellation.Token);
                 }
                 finally { LiveOutput.Finish(); }
                 exitCode = result.ExitCode;
@@ -821,6 +826,7 @@ public partial class MainPageViewModel : ObservableObject
                         ((result.Error?.Contains("Not inside a trusted directory", StringComparison.OrdinalIgnoreCase) ?? false) ||
                          (result.Output?.Contains("Not inside a trusted directory", StringComparison.OrdinalIgnoreCase) ?? false));
                     SetStatus(ViewModelText.Get("ExecutionFailed"),
+                        claudeResumeSnapshot is not null && !string.IsNullOrWhiteSpace(result.Error) ? result.Error :
                         codexWorkspaceRejected ? ViewModelText.Get("CodexWorkspaceRejected", settingsSnapshot.WorkspaceRoot)
                             : AgentProfile.IsBasicCliProvider(settingsSnapshot.AgentProvider) && !string.IsNullOrWhiteSpace(result.Error)
                                 ? result.Error : ViewModelText.Get("ExitCode", result.ExitCode), "Error");

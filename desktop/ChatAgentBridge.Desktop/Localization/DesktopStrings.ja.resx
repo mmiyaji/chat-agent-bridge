@@ -1165,4 +1165,17 @@
   <data name="InboxReconnectPendingRequests" xml:space="preserve"><value>チャット設定が変更されました。現在の依頼を確認してから手動で再接続してください。</value></data>
   <data name="InboxShareResult" xml:space="preserve"><value>結果を共有</value></data>
   <data name="InboxResendResult" xml:space="preserve"><value>結果を再送</value></data>
+  <data name="LocalClaudeTitle" xml:space="preserve"><value>Claude Codeの続きから開く</value></data>
+  <data name="LocalClaudeUse" xml:space="preserve"><value>この作業フォルダーで保存した会話を選びます。チャットサービスには接続しません。</value></data>
+  <data name="LocalClaudeWarningTitle" xml:space="preserve"><value>元のCLIを先に閉じてください</value></data>
+  <data name="LocalClaudeWarningBody" xml:space="preserve"><value>入力待ちでも、同じセッションを二重に開くと履歴が分かれることがあります。編集を許可しない限り、読み取り専用（Planモード）で再開します。</value></data>
+  <data name="LocalClaudeListLabel" xml:space="preserve"><value>保存済みセッション</value></data>
+  <data name="LocalClaudeUntitled" xml:space="preserve"><value>名前のないセッション</value></data>
+  <data name="LocalClaudeClosed" xml:space="preserve"><value>元のClaude Codeセッションを閉じました</value></data>
+  <data name="LocalClaudeChoose" xml:space="preserve"><value>このセッションを使う</value></data>
+  <data name="LocalClaudeClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="LocalClaudeEmpty" xml:space="preserve"><value>この作業フォルダーには、保存済みセッションがありません。</value></data>
+  <data name="LocalClaudeBusy" xml:space="preserve"><value>このセッションはまだ開いています。元のCLIを閉じてから、チェックを入れ直してください。</value></data>
+  <data name="LocalClaudeUnavailable" xml:space="preserve"><value>セッションを安全に再開できるか確認できません。元のCLIを閉じて、この一覧を開き直してください。解決しない場合は作業フォルダーとClaude Codeの設定を確認してください。</value></data>
+  <data name="LocalClaudeAllowEdits" xml:space="preserve"><value>ファイル編集を許可する（Accept Editsモード）</value></data>
 </root>

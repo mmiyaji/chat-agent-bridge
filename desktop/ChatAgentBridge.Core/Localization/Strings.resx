@@ -143,4 +143,7 @@
   <data name="KimiAcpProtocolFailed" xml:space="preserve"><value>Communication with Kimi Code CLI failed or an operation was declined. Check the CLI version, sign-in, and approval settings.</value></data>
   <data name="ApprovalRiskApprovalReminder" xml:space="preserve"><value>Review the command before approving.</value></data>
   <data name="ApprovalRiskElevated" xml:space="preserve"><value>Check carefully:</value></data>
+  <data name="LocalClaudeResumeUnavailable" xml:space="preserve"><value>Could not verify the Claude Code session or whether its terminal has closed. Select it again after closing the original CLI.</value></data>
+  <data name="LocalClaudeResumeInUse" xml:space="preserve"><value>This session is still open in Claude Code. Close the original CLI before continuing here.</value></data>
+  <data name="LocalClaudeResumeMismatch" xml:space="preserve"><value>Claude Code did not confirm the selected session ID. No new session will be used as a fallback.</value></data>
 </root>

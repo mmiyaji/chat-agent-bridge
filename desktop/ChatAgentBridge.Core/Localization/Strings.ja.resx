@@ -143,4 +143,7 @@
   <data name="KimiAcpProtocolFailed" xml:space="preserve"><value>Kimi Code CLIとの通信に失敗したか、操作が拒否されました。CLIのバージョン・ログイン・承認設定を確認してください。</value></data>
   <data name="ApprovalRiskApprovalReminder" xml:space="preserve"><value>承認前にコマンドを確認してください。</value></data>
   <data name="ApprovalRiskElevated" xml:space="preserve"><value>内容をよく確認してください:</value></data>
+  <data name="LocalClaudeResumeUnavailable" xml:space="preserve"><value>Claude Codeのセッションまたは元のCLIの終了を確認できませんでした。元のCLIを閉じてから、セッションを選び直してください。</value></data>
+  <data name="LocalClaudeResumeInUse" xml:space="preserve"><value>このセッションはClaude Codeで開いています。元のCLIを閉じてから続けてください。</value></data>
+  <data name="LocalClaudeResumeMismatch" xml:space="preserve"><value>Claude Codeが選んだセッションIDを確認できませんでした。別のセッションに切り替えての再実行は行いません。</value></data>
 </root>

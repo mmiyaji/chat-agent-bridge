@@ -1161,4 +1161,17 @@ After: {2}</value></data>
   <data name="InboxReconnectPendingRequests" xml:space="preserve"><value>Chat settings changed. Reconnect manually after reviewing the current requests.</value></data>
   <data name="InboxShareResult" xml:space="preserve"><value>Share result</value></data>
   <data name="InboxResendResult" xml:space="preserve"><value>Resend result</value></data>
+  <data name="LocalClaudeTitle" xml:space="preserve"><value>Continue a Claude Code session</value></data>
+  <data name="LocalClaudeUse" xml:space="preserve"><value>Choose a saved session from this working folder. It stays local and does not connect to any chat service.</value></data>
+  <data name="LocalClaudeWarningTitle" xml:space="preserve"><value>Close the original CLI first</value></data>
+  <data name="LocalClaudeWarningBody" xml:space="preserve"><value>Even when it is waiting for input, opening the same session twice can split its history. CAB resumes it in read-only (plan) mode unless you allow edits below.</value></data>
+  <data name="LocalClaudeListLabel" xml:space="preserve"><value>Saved sessions</value></data>
+  <data name="LocalClaudeUntitled" xml:space="preserve"><value>Untitled session</value></data>
+  <data name="LocalClaudeClosed" xml:space="preserve"><value>I closed the original Claude Code session.</value></data>
+  <data name="LocalClaudeChoose" xml:space="preserve"><value>Use this session</value></data>
+  <data name="LocalClaudeClose" xml:space="preserve"><value>Close</value></data>
+  <data name="LocalClaudeEmpty" xml:space="preserve"><value>No saved sessions were found in this working folder.</value></data>
+  <data name="LocalClaudeBusy" xml:space="preserve"><value>That session is still open. Close it, then check the box and try again.</value></data>
+  <data name="LocalClaudeUnavailable" xml:space="preserve"><value>CAB cannot verify that the session is available. Close the original CLI and reopen this list. If it persists, check the working folder and Claude Code configuration.</value></data>
+  <data name="LocalClaudeAllowEdits" xml:space="preserve"><value>Allow file edits (Accept Edits mode)</value></data>
 </root>

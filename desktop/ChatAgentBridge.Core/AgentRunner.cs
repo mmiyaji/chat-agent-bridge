@@ -78,6 +78,23 @@ public sealed class AgentRunner : IAgentRunner
         using var workspaceLease = await AgentWorkspaceGate.AcquireAsync(workspace, cancellationToken).ConfigureAwait(false);
         var queueMilliseconds = queueTimer.Elapsed.TotalMilliseconds;
         var provider = AgentProfile.ResolveProvider(settings);
+        var localResume = options?.LocalClaudeResume;
+        if (localResume is not null)
+        {
+            if (provider != AgentProfile.Claude || settings.AgentMode != "exec" ||
+                !ClaudeCode.LocalClaudeSessions.SamePath(localResume.Workspace, workspace))
+                return new AgentRunResult(false, -1, "", CoreText.Get("LocalClaudeResumeUnavailable"));
+            var availability = ClaudeCode.LocalClaudeSessions.Check(localResume);
+            if (availability != ClaudeCode.LocalClaudeAvailability.Ready)
+                return new AgentRunResult(false, -1, "", CoreText.Get(availability == ClaudeCode.LocalClaudeAvailability.InUse
+                    ? "LocalClaudeResumeInUse" : "LocalClaudeResumeUnavailable"));
+            // Do not inherit an unknown terminal permission mode for an external conversation.
+            settings = settings with
+            {
+                AgentArguments = $"--resume {localResume.Id:D}",
+                AgentPermissionMode = localResume.AllowEdits ? "workspace-write" : "read-only"
+            };
+        }
         var result = AgentProfile.GetExecutionKind(provider) switch
         {
             AgentProfile.ExecutionKind.KimiAcp => await KimiAcpRunner.RunAsync(settings, workspace, prompt, options, progress, cancellationToken).ConfigureAwait(false),
@@ -85,6 +102,11 @@ public sealed class AgentRunner : IAgentRunner
             AgentProfile.ExecutionKind.Process => await RunLockedAsync(settings, workspace, prompt, progress, activeTurnChanged, cancellationToken).ConfigureAwait(false),
             _ => throw new InvalidOperationException("The configured execution adapter is not supported.")
         };
+        if (localResume is not null && result.Success &&
+            (result.Claude is not { HasResult: true } resumedClaude ||
+             !Guid.TryParse(resumedClaude.SessionId, out var returnedId) || returnedId != localResume.Id))
+            return new AgentRunResult(false, -1, "", CoreText.Get("LocalClaudeResumeMismatch"));
+
         return result with
         {
             Metrics = (result.Metrics ?? new AgentExecutionMetrics()) with

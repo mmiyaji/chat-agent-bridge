@@ -772,4 +772,6 @@ AIの操作権限: {8}</value>
   <data name="MattermostAccountIdentityNetwork" xml:space="preserve"><value>アカウントを確認できませんでした。サーバーURLとネットワークを確認してください。</value></data>
   <data name="SettingsLoadRecoveryHelp" xml:space="preserve"><value>設定フォルダーを開き、settings.json を確認してから再読み込みしてください。</value></data>
   <data name="ChatResultModeLoadFailed" xml:space="preserve"><value>settings.json の「{0}」（ChatResultMode）が無効です。設定フォルダーでこの項目を修正し、再読み込みしてください。</value></data>
+  <data name="LocalClaudeSelected" xml:space="preserve"><value>Claude Codeの続き：{0}</value></data>
+  <data name="LocalClaudeSelectedEdits" xml:space="preserve"><value>Claude Codeの続き（編集許可）：{0}</value></data>
 </root>

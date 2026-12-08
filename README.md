@@ -233,6 +233,12 @@ Recurring requests follow the current approval settings and run while the app is
 
 You can also inspect live output and stop a request on the PC.
 
+### Continue a saved Claude Code session locally
+
+In the workbench, choose **Open a Claude Code session**. Close the original CLI, then pick a conversation saved in the current working folder. Selecting it does not run the agent or connect to a chat service. **Run** resumes the same session ID.
+
+Opening the same session twice can split the history even if the source terminal is idle. Close it first: CAB cannot detect every running process. Continuation defaults to read-only Plan mode; you can explicitly allow file edits in Accept Edits mode when selecting the session.
+
 ## History and usage
 
 In **History → Run records**, runs are listed in a table with start time, conversation, user, result, model, duration and tokens. Click a column header to sort, or drag its right edge to resize it. Click a row to open its details beside the table: related actions in time order, usage details and IDs, with **Open conversation** to jump to the saved conversation. Switch to **All operations** to see every audit record, including rejected requests and actions without a run ID, or to **Access** to see only allowed-user changes and access decisions made from chat. Filter by chat, user, ID or service.
