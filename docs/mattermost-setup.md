@@ -92,7 +92,7 @@ Bridgeは起動中のPCからMattermostのREST APIとWebSocketへ接続します
 
 ### 既存のCLIセッションをDMで続ける
 
-Claude Code CLIまたはCodex CLIで始めた会話を接続するには、Botとの1対1 DMに `@ボット名 attach` または `!cab attach` を新規投稿します。PCのCABで接続を確認したあと、同じスレッドに返信してください。詳しくは[既存セッションの使い方](session-attachment.md#日本語)を参照してください。
+CLIで始めた会話を接続するには、Botとの1対1 DMに `@ボット名 attach` または `!cab attach` を新規投稿します。PCのCABで接続を確認したあと、同じスレッドに返信してください。詳しくは[既存セッションの使い方](session-attachment.md#日本語)を参照してください。
 
 ## トラブルシューティング
 
@@ -202,7 +202,7 @@ After the first request is received, replies continue the conversation for the c
 
 ### Continue an existing CLI session in a DM
 
-To connect a conversation started in Claude Code CLI or Codex CLI, send `@bot-name attach` or `!cab attach` as a new message in a one-to-one DM with the bot. After approving on the PC, reply in the same thread. See the [session guide](session-attachment.md#english).
+To connect a supported conversation started in a CLI, send `@bot-name attach` or `!cab attach` as a new message in a one-to-one DM with the bot. After approving on the PC, reply in the same thread. See the [session guide](session-attachment.md#english).
 
 ### Troubleshooting
 

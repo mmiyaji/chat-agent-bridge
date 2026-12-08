@@ -2,7 +2,7 @@
 
 - [ ] CLI既存セッションの対応候補を検証。元の会話と同じIDを優先し、コピーには切り替えない。Qwen Code 0.29.6は元のCLIを閉じてから使う試用対応。Copilot・Gemini・Antigravity・Kiro・OpenCodeは未対応。[検証結果](local-cli-attachment-validation.ja.md)。
 
-- [ ] 旧1.2.0候補は公開中止。Codex CLI・Claude Code CLI・Qwen Code試用対応と、Mattermost・Slack・Discordの1対1 DMを別ブランチで検証。旧Store下書きは未提出のまま保留。審査・push・サイト公開を行わない。
+- [ ] 1.2.0の配布候補を準備。Codex CLI・Claude Code CLI・Qwen Code試用対応と、Mattermost・Slack・Discordの1対1 DMを含む。旧候補のStore下書きは未提出のまま。新しい候補は利用者の確認まで提出・push・サイト公開を行わない。
 
 - [ ] 1.1.4 公開候補: チャット設定の案内・復旧と狭い画面の操作、ポータブル更新の復旧を検証し、公開の承認を待つ。CLI セッション連携の試作は対象外。
 

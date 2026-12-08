@@ -1200,7 +1200,7 @@ Keep this app and your local PC running to stay connected.</value>
   <data name="CliCheckError.Title" xml:space="preserve"><value>CLI check failed</value></data>
   <data name="CliCheckSuccess.Title" xml:space="preserve"><value>CLI check succeeded</value></data>
   <data name="ReleaseHighlightsHeading.Text" xml:space="preserve"><value>What's new</value></data>
-  <data name="ReleaseHighlightsSummary.Text" xml:space="preserve"><value>• Resume conversations started in Claude Code CLI or Codex CLI.&#10;• Request a connection from a one-to-one Mattermost, Slack, or Discord DM and approve it on your PC.</value></data>
+  <data name="ReleaseHighlightsSummary.Text" xml:space="preserve"><value>• Resume conversations started in Claude Code CLI or Codex CLI. Qwen Code 0.29.6 is available as a preview.&#10;• Request a connection from a one-to-one Mattermost, Slack, or Discord DM and approve it on your PC.</value></data>
   <data name="UpdateNoticeAction.Content" xml:space="preserve"><value>What's new</value></data>
   <data name="UpdateNoticeAction.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>View app changes</value></data>
   <data name="StartWithWindows.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Start this app when signing in to Windows</value></data>
